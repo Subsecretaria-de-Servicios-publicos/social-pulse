@@ -1,0 +1,53 @@
+{% extends "admin/base.html" %}
+
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1>Editar lista</h1>
+    <p>Modificá el título y la descripción de la lista de análisis.</p>
+  </div>
+
+  <a class="btn secondary" href="/admin/manual-analysis">Volver</a>
+</header>
+
+<section class="card">
+  <h2>Datos de la lista</h2>
+
+  <form method="post" action="/admin/manual-analysis/{{ batch.id }}/edit">
+    <label>Título de la lista</label>
+    <input
+      type="text"
+      name="title"
+      required
+      value="{{ batch.title }}"
+    >
+
+    <label>Descripción</label>
+    <textarea
+      name="description"
+      rows="5"
+    >{{ batch.description or '' }}</textarea>
+
+    <div class="inline-actions">
+      <button class="btn" type="submit">Guardar cambios</button>
+      <a class="btn secondary" href="/admin/manual-analysis">Cancelar</a>
+    </div>
+  </form>
+</section>
+
+<section class="card danger-card">
+  <h2>Eliminar lista</h2>
+  <p class="muted">
+    Esta acción elimina la lista, sus vínculos con publicaciones y sus informes globales.
+    Las publicaciones cargadas quedan disponibles en Publicaciones analizadas.
+  </p>
+
+  <form
+    method="post"
+    action="/admin/manual-analysis/{{ batch.id }}/delete"
+    onsubmit="return confirm('¿Seguro que querés eliminar esta lista? Esta acción no se puede deshacer.');"
+  >
+    <button class="btn danger" type="submit">Eliminar lista</button>
+  </form>
+</section>
+{% endblock %}

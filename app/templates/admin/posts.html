@@ -1,0 +1,246 @@
+{% extends "admin/base.html" %}
+
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1>Publicaciones analizadas</h1>
+    <p>
+      Listado de publicaciones cargadas desde análisis manual.
+      Total filtrado: {{ total_posts }} publicaciones.
+    </p>
+  </div>
+
+  <div class="inline-actions">
+    <form method="post" action="/admin/posts/global-report">
+      <button class="btn secondary" type="submit">Generar informe global</button>
+    </form>
+
+    <a class="btn" href="/admin/manual-analysis">Crear análisis manual</a>
+  </div>
+</header>
+
+<section class="card filter-card">
+  <h2>Filtrar publicaciones</h2>
+
+  <form method="get" action="/admin/posts" class="filter-grid">
+    <label>
+      Plataforma
+      <select name="platform">
+        <option value="" {% if not platform %}selected{% endif %}>Todas</option>
+        <option value="facebook" {% if platform == 'facebook' %}selected{% endif %}>Facebook</option>
+        <option value="instagram" {% if platform == 'instagram' %}selected{% endif %}>Instagram</option>
+        <option value="tiktok" {% if platform == 'tiktok' %}selected{% endif %}>TikTok</option>
+        <option value="x" {% if platform == 'x' %}selected{% endif %}>X / Twitter</option>
+        <option value="youtube" {% if platform == 'youtube' %}selected{% endif %}>YouTube</option>
+        <option value="manual" {% if platform == 'manual' %}selected{% endif %}>Manual / Otro</option>
+      </select>
+    </label>
+
+    <label>
+      Estado de análisis
+      <select name="analysis_status">
+        <option value="" {% if not analysis_status %}selected{% endif %}>Todos</option>
+        <option value="pending" {% if analysis_status == 'pending' %}selected{% endif %}>Pendiente</option>
+        <option value="completed" {% if analysis_status == 'completed' %}selected{% endif %}>Completado</option>
+        <option value="failed" {% if analysis_status == 'failed' %}selected{% endif %}>Fallido</option>
+      </select>
+    </label>
+
+    <label>
+      Buscar
+      <input
+        type="text"
+        name="q"
+        value="{{ q }}"
+        placeholder="Autor, texto o link"
+      >
+    </label>
+
+    <label>
+      Desde
+      <input type="date" name="date_from" value="{{ date_from }}">
+    </label>
+
+    <label>
+      Hasta
+      <input type="date" name="date_to" value="{{ date_to }}">
+    </label>
+
+    <div class="filter-actions">
+      <button class="btn" type="submit">Aplicar filtros</button>
+      <a class="btn secondary" href="/admin/posts">Limpiar</a>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <div class="section-head">
+    <div>
+      <h2>Publicaciones cargadas</h2>
+      <p class="muted">Página {{ page }} de {{ posts_pages }}</p>
+    </div>
+  </div>
+
+  <div class="responsive-table">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Plataforma</th>
+          <th>Autor</th>
+          <th>Extracción</th>
+          <th>Análisis</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {% for post in posts %}
+        <tr>
+          <td>#{{ post.id }}</td>
+
+          <td>
+            <span class="badge">{{ post.platform or 'manual' }}</span>
+          </td>
+
+          <td>{{ post.author_name or '—' }}</td>
+
+          <td>{{ post.extraction_status or '—' }}</td>
+
+          <td>{{ post.analysis_status or '—' }}</td>
+
+          <td>
+            <div class="table-actions">
+              <a class="link" href="/admin/posts/{{ post.id }}">Abrir</a>
+              <a class="link" href="/admin/posts/{{ post.id }}/edit">Editar</a>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="6" class="muted">No hay publicaciones que coincidan con los filtros.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if posts_pages > 1 %}
+  <nav class="pagination">
+    {% if page > 1 %}
+      <a class="page-link" href="/admin/posts?page={{ page - 1 }}&reports_page={{ reports_page }}&{{ posts_query_string }}">Anterior</a>
+    {% endif %}
+
+    <span class="page-current">Página {{ page }} de {{ posts_pages }}</span>
+
+    {% if page < posts_pages %}
+      <a class="page-link" href="/admin/posts?page={{ page + 1 }}&reports_page={{ reports_page }}&{{ posts_query_string }}">Siguiente</a>
+    {% endif %}
+  </nav>
+  {% endif %}
+</section>
+
+<section class="card filter-card">
+  <h2>Filtrar informes globales</h2>
+
+  <form method="get" action="/admin/posts" class="filter-grid">
+    <input type="hidden" name="platform" value="{{ platform }}">
+    <input type="hidden" name="analysis_status" value="{{ analysis_status }}">
+    <input type="hidden" name="q" value="{{ q }}">
+    <input type="hidden" name="date_from" value="{{ date_from }}">
+    <input type="hidden" name="date_to" value="{{ date_to }}">
+
+    <label>
+      Buscar por título
+      <input
+        type="text"
+        name="report_q"
+        value="{{ report_q }}"
+        placeholder="Título del informe"
+      >
+    </label>
+
+    <label>
+      Desde
+      <input type="date" name="report_date_from" value="{{ report_date_from }}">
+    </label>
+
+    <label>
+      Hasta
+      <input type="date" name="report_date_to" value="{{ report_date_to }}">
+    </label>
+
+    <div class="filter-actions">
+      <button class="btn" type="submit">Filtrar informes</button>
+      <a class="btn secondary" href="/admin/posts">Limpiar todo</a>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <div class="section-head">
+    <div>
+      <h2>Informes globales</h2>
+      <p class="muted">
+        Total filtrado: {{ total_global_reports }} informes.
+        Página {{ reports_page }} de {{ global_reports_pages }}.
+      </p>
+    </div>
+  </div>
+
+  <div class="responsive-table">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Título</th>
+          <th>Fecha</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {% for report in global_reports %}
+        <tr>
+          <td>#{{ report.id }}</td>
+          <td>{{ report.title }}</td>
+          <td>{{ report.created_at }}</td>
+          <td>
+            <div class="table-actions">
+              <a class="link" href="/admin/global-reports/{{ report.id }}">Abrir</a>
+              <a class="link" href="/admin/global-reports/{{ report.id }}/pdf">Descargar PDF</a>
+
+              <form
+                method="post"
+                action="/admin/global-reports/{{ report.id }}/delete"
+                onsubmit="return confirm('¿Seguro que querés eliminar este informe global?');"
+              >
+                <button class="link-button danger-text" type="submit">Eliminar</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="4" class="muted">No hay informes globales que coincidan con los filtros.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if global_reports_pages > 1 %}
+  <nav class="pagination">
+    {% if reports_page > 1 %}
+      <a class="page-link" href="/admin/posts?page={{ page }}&reports_page={{ reports_page - 1 }}&{{ posts_query_string }}">Anterior</a>
+    {% endif %}
+
+    <span class="page-current">Página {{ reports_page }} de {{ global_reports_pages }}</span>
+
+    {% if reports_page < global_reports_pages %}
+      <a class="page-link" href="/admin/posts?page={{ page }}&reports_page={{ reports_page + 1 }}&{{ posts_query_string }}">Siguiente</a>
+    {% endif %}
+  </nav>
+  {% endif %}
+</section>
+{% endblock %}

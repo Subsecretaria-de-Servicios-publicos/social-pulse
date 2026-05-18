@@ -1,0 +1,25 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: social_pulse_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: social_pulse_db
+      POSTGRES_USER: social_pulse_user
+      POSTGRES_PASSWORD: social_pulse_pass
+    ports:
+      - "5435:5432"
+    volumes:
+      - social_pulse_pgdata:/var/lib/postgresql/data
+    networks:
+      - social_pulse_net
+
+volumes:
+  social_pulse_pgdata:
+
+networks:
+  social_pulse_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.10.0/24

@@ -1,0 +1,78 @@
+{% extends "admin/base.html" %}
+
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1>Análisis manual asistido</h1>
+    <p>Cargá publicaciones, comentarios y reacciones manuales para procesarlas con IA.</p>
+  </div>
+</header>
+
+<section class="card">
+  <h2>Nueva lista de análisis</h2>
+
+  <form method="post" action="/admin/manual-analysis">
+    <label>Título de la lista</label>
+    <input
+      type="text"
+      name="title"
+      required
+      placeholder="Ej: Seguimiento campaña capital - Mayo"
+    >
+
+    <label>Descripción</label>
+    <textarea
+      name="description"
+      rows="3"
+      placeholder="Detalle opcional de la lista."
+    ></textarea>
+
+    <button class="btn" type="submit">Crear lista</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Listas cargadas</h2>
+
+  <table class="table">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Título</th>
+        <th>Estado</th>
+        <th>Fecha</th>
+        <th>Acciones</th>
+      </tr>
+    </thead>
+
+    <tbody>
+      {% for batch in batches %}
+      <tr>
+        <td>{{ batch.id }}</td>
+        <td>{{ batch.title }}</td>
+        <td><span class="badge">{{ batch.status }}</span></td>
+        <td>{{ batch.created_at }}</td>
+        <td>
+          <div class="table-actions">
+            <a class="link" href="/admin/manual-analysis/{{ batch.id }}">Abrir</a>
+            <a class="link" href="/admin/manual-analysis/{{ batch.id }}/edit">Editar</a>
+
+            <form
+              method="post"
+              action="/admin/manual-analysis/{{ batch.id }}/delete"
+              onsubmit="return confirm('¿Seguro que querés eliminar esta lista?');"
+            >
+              <button class="link-button danger-text" type="submit">Eliminar</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="5" class="muted">Todavía no hay listas.</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

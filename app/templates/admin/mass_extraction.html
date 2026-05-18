@@ -1,0 +1,93 @@
+{% extends "admin/base.html" %}
+
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1>Extracción masiva</h1>
+    <p>Cargá múltiples links o IDs y procesalos con API oficial o importación asistida.</p>
+  </div>
+  <a class="btn secondary" href="/admin">Volver</a>
+</header>
+
+<section class="card">
+  <h2>Nueva extracción masiva</h2>
+
+  <form method="post" action="/admin/mass-extraction">
+    <label>Modo de extracción</label>
+
+    <select name="mode">
+      <option value="official_api">API oficial primero</option>
+      <option value="assisted_import">Importación asistida</option>
+      <option value="browser_capture">Captura asistida navegador</option>
+      <option value="manual_json">JSON manual</option>
+    </select>
+
+    <label>Links o IDs</label>
+
+    <textarea
+        name="urls_text"
+        rows="12"
+        required
+        placeholder="Pegá un link o ID por línea:
+        facebook:1133121026542103_122099618834354785
+        https://www.facebook.com/watch/?v=...
+        https://www.instagram.com/p/...
+        https://x.com/usuario/status/..."
+    ></textarea>
+
+    <button class="btn" type="submit">Crear trabajos</button>
+  </form>
+</section>
+
+<section class="card">
+  <div class="section-head">
+    <h2>Trabajos</h2>
+
+    <form method="post" action="/admin/mass-extraction/process">
+      <button class="btn" type="submit">Procesar pendientes</button>
+    </form>
+  </div>
+
+  <table class="table">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Plataforma</th>
+        <th>Modo</th>
+        <th>Estado</th>
+        <th>Comentarios</th>
+        <th>Fuente</th>
+        <th>Error</th>
+        <th>Post</th>
+      </tr>
+    </thead>
+
+    <tbody>
+      {% for job in jobs %}
+      <tr>
+        <td>{{ job.id }}</td>
+        <td>{{ job.platform }}</td>
+        <td>{{ job.mode }}</td>
+        <td>
+          <span class="badge">{{ job.status }}</span>
+        </td>
+        <td>{{ job.total_comments }}</td>
+        <td class="small-cell">{{ job.source_url }}</td>
+        <td class="small-cell">{{ job.error_message or '—' }}</td>
+        <td>
+          {% if job.post_id %}
+            <a class="link" href="/admin/posts/{{ job.post_id }}">Ver</a>
+          {% else %}
+            —
+          {% endif %}
+        </td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="8" class="muted">Todavía no hay trabajos.</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

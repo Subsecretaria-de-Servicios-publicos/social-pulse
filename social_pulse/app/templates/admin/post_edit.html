@@ -1,0 +1,82 @@
+{% extends "admin/base.html" %}
+
+{% block content %}
+{% set r = (post.raw_data or {}).get('reaction_summary', {}) %}
+
+<header class="page-head">
+  <div>
+    <h1>Editar publicación #{{ post.id }}</h1>
+    <p>Modificar datos principales, link, plataforma y reacciones manuales.</p>
+  </div>
+
+  <a class="btn secondary" href="/admin/posts/{{ post.id }}">Volver</a>
+</header>
+
+<section class="card">
+  <form method="post" action="/admin/posts/{{ post.id }}/edit">
+    <label>Plataforma</label>
+    <select name="platform" required>
+      <option value="facebook" {% if post.platform == 'facebook' %}selected{% endif %}>Facebook</option>
+      <option value="instagram" {% if post.platform == 'instagram' %}selected{% endif %}>Instagram</option>
+      <option value="tiktok" {% if post.platform == 'tiktok' %}selected{% endif %}>TikTok</option>
+      <option value="x" {% if post.platform == 'x' %}selected{% endif %}>X / Twitter</option>
+      <option value="youtube" {% if post.platform == 'youtube' %}selected{% endif %}>YouTube</option>
+      <option value="manual" {% if post.platform == 'manual' %}selected{% endif %}>Otro / Manual</option>
+    </select>
+
+    <label>Link</label>
+    <input type="text" name="url" value="{{ post.url }}" required>
+
+    <label>Autor / cuenta</label>
+    <input type="text" name="author_name" value="{{ post.author_name or '' }}">
+
+    <label>Título / texto de la publicación</label>
+    <textarea name="post_text" rows="5">{{ post.post_text or '' }}</textarea>
+
+    <h3>Reacciones manuales</h3>
+
+    <div class="reaction-form-grid">
+      <label>👍 Me gusta
+        <input type="number" name="like_count" value="{{ r.get('like', 0) }}" min="0">
+      </label>
+
+      <label>❤️ Me encanta
+        <input type="number" name="love_count" value="{{ r.get('love', 0) }}" min="0">
+      </label>
+
+      <label>🥰 Me importa
+        <input type="number" name="care_count" value="{{ r.get('care', 0) }}" min="0">
+      </label>
+
+      <label>😂 Me divierte
+        <input type="number" name="haha_count" value="{{ r.get('haha', 0) }}" min="0">
+      </label>
+
+      <label>😮 Me asombra
+        <input type="number" name="wow_count" value="{{ r.get('wow', 0) }}" min="0">
+      </label>
+
+      <label>😢 Me entristece
+        <input type="number" name="sad_count" value="{{ r.get('sad', 0) }}" min="0">
+      </label>
+
+      <label>😡 Me enoja
+        <input type="number" name="angry_count" value="{{ r.get('angry', 0) }}" min="0">
+      </label>
+
+      <label>👎 No me gusta
+        <input type="number" name="dislike_count" value="{{ r.get('dislike', 0) }}" min="0">
+      </label>
+
+      <label>🔁 Compartidos/Reposteos
+        <input type="number" name="share_count" value="{{ r.get('share', 0) }}" min="0">
+      </label>
+    </div>
+
+    <div class="inline-actions">
+      <button class="btn" type="submit">Guardar cambios</button>
+      <a class="btn secondary" href="/admin/posts/{{ post.id }}">Cancelar</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

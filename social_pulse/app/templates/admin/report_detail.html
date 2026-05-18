@@ -1,0 +1,150 @@
+{% extends "admin/base.html" %}
+
+{% block content %}
+<header class="page-head report-head">
+  <div>
+    <h1>{{ report.title }}</h1>
+    <p>Publicación #{{ report.post_id }} · Informe generado el {{ report.created_at }}</p>
+  </div>
+
+  <div class="inline-actions">
+    <a class="btn" href="/admin/reports/{{ report.id }}/pdf">Descargar PDF</a>
+    <a class="btn secondary" href="/admin/posts/{{ report.post_id }}">Volver</a>
+  </div>
+</header>
+
+{% set raw = report.raw_ai_response or {} %}
+{% set sentiment = raw.get('sentiment_percentages', {}) %}
+{% set reactions = raw.get('reactions', {}) %}
+{% set topics = (report.main_topics or {}).get('topics', {}) %}
+{% set tones = (report.main_topics or {}).get('tones', {}) %}
+{% set users = (report.top_users or {}).get('users', []) %}
+
+<section class="report-kpi-grid">
+  <article class="report-kpi">
+    <span>Comentarios</span>
+    <strong>{{ raw.get('total_comments', 0) }}</strong>
+  </article>
+
+  <article class="report-kpi positive">
+    <span>Positivos</span>
+    <strong>{{ sentiment.get('positive', 0) }}%</strong>
+  </article>
+
+  <article class="report-kpi negative">
+    <span>Negativos</span>
+    <strong>{{ sentiment.get('negative', 0) }}%</strong>
+  </article>
+
+  <article class="report-kpi neutral">
+    <span>Neutrales</span>
+    <strong>{{ sentiment.get('neutral', 0) }}%</strong>
+  </article>
+
+  <article class="report-kpi">
+    <span>Riesgo</span>
+    <strong class="small-value">{{ raw.get('risk_level', '—') }}</strong>
+  </article>
+
+  <article class="report-kpi">
+    <span>Clima</span>
+    <strong class="small-value">{{ raw.get('climate', '—') }}</strong>
+  </article>
+</section>
+
+<section class="card report-card">
+  <h2>Resumen ejecutivo</h2>
+  <p>{{ report.executive_summary }}</p>
+</section>
+
+<section class="card report-card">
+  <h2>Interacciones declaradas</h2>
+
+  <div class="report-reactions">
+    <div><strong>Total</strong><span>{{ reactions.get('total', 0) }}</span></div>
+    <div><strong>👍 Me gusta</strong><span>{{ reactions.get('like', 0) }}</span></div>
+    <div><strong>❤️ Me encanta</strong><span>{{ reactions.get('love', 0) }}</span></div>
+    <div><strong>🥰 Me importa</strong><span>{{ reactions.get('care', 0) }}</span></div>
+    <div><strong>😂 Me divierte</strong><span>{{ reactions.get('haha', 0) }}</span></div>
+    <div><strong>😮 Me asombra</strong><span>{{ reactions.get('wow', 0) }}</span></div>
+    <div><strong>😢 Me entristece</strong><span>{{ reactions.get('sad', 0) }}</span></div>
+    <div><strong>😡 Me enoja</strong><span>{{ reactions.get('angry', 0) }}</span></div>
+    <div><strong>👎 No me gusta</strong><span>{{ reactions.get('dislike', 0) }}</span></div>
+    <div><strong>🔁 Compartidos</strong><span>{{ reactions.get('share', 0) }}</span></div>
+  </div>
+</section>
+
+<section class="card report-card">
+  <h2>Análisis profundo</h2>
+  <pre class="analysis-pre">{{ raw.get('deep_analysis', 'Sin análisis profundo disponible.') }}</pre>
+</section>
+
+<section class="report-two-col">
+  <article class="card report-card">
+    <h2>Temas principales</h2>
+
+    {% if topics %}
+      <ul class="clean-list">
+        {% for topic, count in topics.items() %}
+          <li><strong>{{ topic }}</strong>: {{ count }}</li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">Sin temas detectados.</p>
+    {% endif %}
+  </article>
+
+  <article class="card report-card">
+    <h2>Tonos detectados</h2>
+
+    {% if tones %}
+      <ul class="clean-list">
+        {% for tone, count in tones.items() %}
+          <li><strong>{{ tone }}</strong>: {{ count }}</li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">Sin tonos detectados.</p>
+    {% endif %}
+  </article>
+</section>
+
+<section class="card report-card">
+  <h2>Usuarios más activos</h2>
+
+  {% if users %}
+    <div class="responsive-table">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Usuario</th>
+            <th>Total</th>
+            <th>Positivos</th>
+            <th>Negativos</th>
+            <th>Neutrales</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {% for user in users %}
+          <tr>
+            <td>{{ user.name }}</td>
+            <td>{{ user.total }}</td>
+            <td>{{ user.positive }}</td>
+            <td>{{ user.negative }}</td>
+            <td>{{ user.neutral }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted">Sin usuarios detectados.</p>
+  {% endif %}
+</section>
+
+<section class="card report-card recommendation-card">
+  <h2>Recomendaciones estratégicas</h2>
+  <pre class="analysis-pre">{{ report.recommendations }}</pre>
+</section>
+{% endblock %}

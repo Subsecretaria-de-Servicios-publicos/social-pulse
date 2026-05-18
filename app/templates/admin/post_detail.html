@@ -1,0 +1,357 @@
+{% extends "admin/base.html" %}
+
+{% block content %}
+{% set reactions = (post.raw_data or {}).get('reaction_summary', {}) %}
+{% set total_reactions = reactions.get('total', 0) %}
+{% set like_count = reactions.get('like', 0) %}
+{% set love_count = reactions.get('love', 0) %}
+{% set care_count = reactions.get('care', 0) %}
+{% set haha_count = reactions.get('haha', 0) %}
+{% set wow_count = reactions.get('wow', 0) %}
+{% set sad_count = reactions.get('sad', 0) %}
+{% set angry_count = reactions.get('angry', 0) %}
+{% set dislike_count = reactions.get('dislike', 0) %}
+{% set share_count = reactions.get('share', 0) %}
+
+<header class="page-head">
+  <div>
+    <p class="eyebrow">Detalle de publicación analizada</p>
+    <h1>Publicación #{{ post.id }}</h1>
+
+    <div class="post-detail-meta">
+      <span class="badge">{{ post.platform }}</span>
+
+      {% if post.analysis_status %}
+        <span class="badge">{{ post.analysis_status }}</span>
+      {% endif %}
+
+      {% if post.url %}
+        <a class="link" href="{{ post.url }}" target="_blank" rel="noopener">
+          Abrir publicación original
+        </a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="header-actions">
+    <a class="btn secondary" href="/admin/posts">Volver</a>
+    <a class="btn secondary" href="/admin/posts/{{ post.id }}/edit">Editar</a>
+  </div>
+</header>
+
+<section class="post-detail-kpis">
+  <article class="post-detail-kpi">
+    <span>Comentarios</span>
+    <strong>{{ comments|length }}</strong>
+    <small>Total cargado</small>
+  </article>
+
+  <article class="post-detail-kpi positive">
+    <span>Positivos</span>
+    <strong>{{ sentiment_counts.positive }}</strong>
+    <small>Apoyo / valoración</small>
+  </article>
+
+  <article class="post-detail-kpi negative">
+    <span>Negativos</span>
+    <strong>{{ sentiment_counts.negative }}</strong>
+    <small>Crítica / rechazo</small>
+  </article>
+
+  <article class="post-detail-kpi neutral">
+    <span>Neutrales</span>
+    <strong>{{ sentiment_counts.neutral }}</strong>
+    <small>Sin polaridad clara</small>
+  </article>
+
+  <article class="post-detail-kpi">
+    <span>Pendientes</span>
+    <strong>{{ sentiment_counts.pending }}</strong>
+    <small>Sin análisis IA</small>
+  </article>
+</section>
+
+<section class="post-detail-layout">
+  <article class="post-detail-card post-detail-main">
+    <div class="section-head">
+      <div>
+        <h2>Datos de la publicación</h2>
+        <p class="muted">Información principal y métricas manuales declaradas.</p>
+      </div>
+    </div>
+
+    <div class="post-detail-info-grid">
+      <div>
+        <span class="post-detail-label">Autor</span>
+        <strong>{{ post.author_name or '—' }}</strong>
+      </div>
+
+      <div>
+        <span class="post-detail-label">Plataforma</span>
+        <strong>{{ post.platform or 'manual' }}</strong>
+      </div>
+
+      <div>
+        <span class="post-detail-label">Estado IA</span>
+        <strong>{{ post.analysis_status or 'pending' }}</strong>
+      </div>
+
+      <div>
+        <span class="post-detail-label">Total reacciones</span>
+        <strong>{{ total_reactions }}</strong>
+      </div>
+    </div>
+
+    <div class="post-detail-text-box">
+      <span class="post-detail-label">Texto / título cargado</span>
+      <p>{{ post.post_text or 'Sin texto cargado.' }}</p>
+    </div>
+  </article>
+
+  <aside class="post-detail-card">
+    <h2>Procesamiento</h2>
+    <p class="muted">
+      Ejecutá el análisis de comentarios y generá el informe individual de esta publicación.
+    </p>
+
+    <div class="post-detail-actions">
+      <form method="post" action="/admin/posts/{{ post.id }}/analyze">
+        <button class="btn" type="submit">
+          Analizar con IA
+        </button>
+      </form>
+
+      <form method="post" action="/admin/posts/{{ post.id }}/build-report">
+        <button class="btn secondary" type="submit">
+          Generar informe
+        </button>
+      </form>
+    </div>
+  </aside>
+</section>
+
+<section class="post-detail-card">
+  <div class="section-head">
+    <div>
+      <h2>Reacciones / métricas manuales</h2>
+      <p class="muted">
+        Estos valores son los cargados manualmente al crear o editar la publicación.
+      </p>
+    </div>
+  </div>
+
+  {% if reactions %}
+    <div class="post-reaction-grid">
+      <article class="post-reaction-item total">
+        <span>Total declarado</span>
+        <strong>{{ total_reactions }}</strong>
+      </article>
+
+      <article class="post-reaction-item">
+        <span>👍 Me gusta</span>
+        <strong>{{ like_count }}</strong>
+      </article>
+
+      <article class="post-reaction-item">
+        <span>❤️ Me encanta</span>
+        <strong>{{ love_count }}</strong>
+      </article>
+
+      <article class="post-reaction-item">
+        <span>🥰 Me importa</span>
+        <strong>{{ care_count }}</strong>
+      </article>
+
+      <article class="post-reaction-item">
+        <span>😂 Me divierte</span>
+        <strong>{{ haha_count }}</strong>
+      </article>
+
+      <article class="post-reaction-item">
+        <span>😮 Me asombra</span>
+        <strong>{{ wow_count }}</strong>
+      </article>
+
+      <article class="post-reaction-item">
+        <span>😢 Me entristece</span>
+        <strong>{{ sad_count }}</strong>
+      </article>
+
+      <article class="post-reaction-item">
+        <span>😡 Me enoja</span>
+        <strong>{{ angry_count }}</strong>
+      </article>
+
+      <article class="post-reaction-item">
+        <span>👎 No me gusta</span>
+        <strong>{{ dislike_count }}</strong>
+      </article>
+
+      <article class="post-reaction-item">
+        <span>🔁 Compartidos/Reposteos</span>
+        <strong>{{ share_count }}</strong>
+      </article>
+    </div>
+
+    <div class="post-detail-help">
+      <strong>Aclaración:</strong>
+      si solo se cargó el total visible de Facebook en “Me gusta”, el resto de reacciones aparecerá en 0.
+      Para distinguir cada tipo, hay que cargar manualmente cada valor.
+    </div>
+  {% else %}
+    <div class="post-detail-empty">
+      <h3>Sin métricas manuales</h3>
+      <p>No hay reacciones cargadas para esta publicación.</p>
+    </div>
+  {% endif %}
+</section>
+
+<section class="post-detail-card">
+  <div class="section-head">
+    <div>
+      <h2>Informes individuales</h2>
+      <p class="muted">Informes generados específicamente para esta publicación.</p>
+    </div>
+
+    <form method="post" action="/admin/posts/{{ post.id }}/build-report">
+      <button class="btn" type="submit">
+        Generar nuevo informe
+      </button>
+    </form>
+  </div>
+
+  <div class="responsive-table">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Título</th>
+          <th>Fecha</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {% for report in reports %}
+          <tr>
+            <td>#{{ report.id }}</td>
+            <td>
+              <strong>{{ report.title }}</strong>
+            </td>
+            <td>{{ report.created_at }}</td>
+            <td>
+              <div class="table-actions">
+                <a class="link" href="/admin/reports/{{ report.id }}">
+                  Abrir
+                </a>
+
+                <a class="link" href="/admin/reports/{{ report.id }}/pdf">
+                  Descargar PDF
+                </a>
+
+                <form
+                  method="post"
+                  action="/admin/reports/{{ report.id }}/delete"
+                  onsubmit="return confirm('¿Seguro que querés eliminar este informe?');"
+                >
+                  <button class="link-button danger-text" type="submit">
+                    Eliminar
+                  </button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        {% else %}
+          <tr>
+            <td colspan="4" class="muted">
+              Sin informes generados. Primero analizá con IA y luego generá el informe.
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="post-detail-card">
+  <div class="section-head">
+    <div>
+      <h2>Comentarios</h2>
+      <p class="muted">
+        Comentarios cargados para esta publicación con sentimiento, tema y tono político.
+      </p>
+    </div>
+  </div>
+
+  <div class="post-comments-list">
+    {% for c in comments %}
+      <article class="post-comment {{ c.analysis.sentiment if c.analysis else 'pending' }}">
+        <div class="post-comment-head">
+          <div>
+            <strong>
+              {{ c.user.display_name if c.user else 'Usuario sin nombre' }}
+            </strong>
+
+            <div class="post-comment-badges">
+              {% if c.analysis %}
+                <span class="sentiment {{ c.analysis.sentiment }}">
+                  {{ c.analysis.sentiment }}
+                </span>
+
+                <span class="badge">
+                  {{ c.analysis.topic or 'general' }}
+                </span>
+
+                {% if c.analysis.political_tone %}
+                  <span class="badge">
+                    {{ c.analysis.political_tone }}
+                  </span>
+                {% endif %}
+              {% else %}
+                <span class="sentiment pending">
+                  pendiente
+                </span>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        <p class="post-comment-text">
+          {{ c.comment_text or '(sin texto)' }}
+        </p>
+
+        {% set cr = (c.raw_data or {}).get('reaction_summary', {}) %}
+
+        <div class="post-comment-meta">
+          {% if cr %}
+            <span>Total reacciones: {{ cr.get('total', 0) }}</span>
+            <span>👍 {{ cr.get('like', 0) }}</span>
+            <span>❤️ {{ cr.get('love', 0) }}</span>
+            <span>🥰 {{ cr.get('care', 0) }}</span>
+            <span>😂 {{ cr.get('haha', 0) }}</span>
+            <span>😮 {{ cr.get('wow', 0) }}</span>
+            <span>😢 {{ cr.get('sad', 0) }}</span>
+            <span>😡 {{ cr.get('angry', 0) }}</span>
+            <span>👎 {{ cr.get('dislike', 0) }}</span>
+          {% else %}
+            <span>👍 Me gusta: {{ c.like_count or 0 }}</span>
+          {% endif %}
+
+          <span>Respuestas: {{ c.reply_count or 0 }}</span>
+        </div>
+
+        {% if c.analysis and c.analysis.summary_note %}
+          <div class="post-comment-note">
+            {{ c.analysis.summary_note }}
+          </div>
+        {% endif %}
+      </article>
+    {% else %}
+      <div class="post-detail-empty">
+        <h3>Todavía no hay comentarios importados</h3>
+        <p>Volvé a la lista de análisis manual y cargá comentarios para esta publicación.</p>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

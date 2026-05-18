@@ -1,0 +1,318 @@
+{% extends "admin/base.html" %}
+
+{% block content %}
+{% set d = dashboard %}
+
+<header class="dashboard-hero">
+  <div>
+    <span class="eyebrow">Panel ejecutivo</span>
+    <h1>Dashboard político</h1>
+    <p>
+      Lectura general del clima digital, apoyos, demandas ciudadanas,
+      críticas relevantes y alertas de agenda.
+    </p>
+  </div>
+
+  <div class="dashboard-actions">
+    <a class="btn" href="/admin/manual-analysis">Crear análisis manual</a>
+    <a class="btn secondary" href="/admin/posts">Ver publicaciones</a>
+  </div>
+</header>
+
+<nav class="dashboard-tabs" aria-label="Secciones del dashboard">
+  <button type="button" class="dashboard-tab active" data-tab="resumen">
+    Resumen
+  </button>
+  <button type="button" class="dashboard-tab" data-tab="temas">
+    Temas y debate
+  </button>
+  <button type="button" class="dashboard-tab" data-tab="tonos">
+    Tonos
+  </button>
+  <button type="button" class="dashboard-tab" data-tab="actividad">
+    Actividad reciente
+  </button>
+</nav>
+
+<section class="dashboard-tab-panel active" id="tab-resumen">
+  <section class="dashboard-summary">
+    <article class="summary-card climate-card">
+      <span>Clima político</span>
+      <strong>{{ d.climate }}</strong>
+      <p>Resultado general del análisis de comentarios procesados.</p>
+    </article>
+
+    <article class="summary-card risk-card risk-{{ d.risk_level }}">
+      <span>Riesgo comunicacional</span>
+      <strong>{{ d.risk_level }}</strong>
+      <p>Basado en críticas relevantes, demandas sensibles y alertas de agenda.</p>
+    </article>
+
+    <article class="summary-card">
+      <span>Base analizada</span>
+      <strong>{{ d.total_comments }}</strong>
+      <p>Comentarios sobre {{ d.total_posts }} publicaciones cargadas.</p>
+    </article>
+  </section>
+
+  <section class="dashboard-kpis">
+    <article class="kpi-card">
+      <span>Publicaciones</span>
+      <strong>{{ d.total_posts }}</strong>
+    </article>
+
+    <article class="kpi-card">
+      <span>Comentarios</span>
+      <strong>{{ d.total_comments }}</strong>
+    </article>
+
+    <article class="kpi-card positive">
+      <span>Positivos</span>
+      <strong>{{ d.positive_pct }}%</strong>
+      <small>{{ d.positive }} comentarios</small>
+    </article>
+
+    <article class="kpi-card negative">
+      <span>Negativos</span>
+      <strong>{{ d.negative_pct }}%</strong>
+      <small>{{ d.negative }} comentarios</small>
+    </article>
+
+    <article class="kpi-card neutral">
+      <span>Neutrales</span>
+      <strong>{{ d.neutral_pct }}%</strong>
+      <small>{{ d.neutral }} comentarios</small>
+    </article>
+
+    <article class="kpi-card">
+      <span>Pendientes</span>
+      <strong>{{ d.pending }}</strong>
+    </article>
+  </section>
+
+  <section class="dashboard-kpis political-kpis">
+    <article class="kpi-card positive">
+      <span>Apoyos explícitos</span>
+      <strong>{{ d.support_count }}</strong>
+      <small>Validación, felicitaciones o acompañamiento.</small>
+    </article>
+
+    <article class="kpi-card negative">
+      <span>Críticas relevantes</span>
+      <strong>{{ d.critical_count }}</strong>
+      <small>Críticas duras o alertas no atendibles.</small>
+    </article>
+
+    <article class="kpi-card demand">
+      <span>Demandas ciudadanas</span>
+      <strong>{{ d.demand_count }}</strong>
+      <small>Pedidos o reclamos concretos.</small>
+    </article>
+
+    <article class="kpi-card alert">
+      <span>Alertas de agenda</span>
+      <strong>{{ d.alert_count }}</strong>
+      <small>Temas con potencial de escalar.</small>
+    </article>
+  </section>
+</section>
+
+<section class="dashboard-tab-panel" id="tab-temas">
+  <section class="dashboard-main-grid">
+    <article class="dashboard-panel">
+      <div class="panel-title">
+        <div>
+          <span class="eyebrow">Agenda</span>
+          <h2>Temas políticos relevantes</h2>
+        </div>
+      </div>
+
+      {% if d.political_topics %}
+        <div class="metric-list">
+          {% for name, count in d.political_topics %}
+            <div class="metric-row">
+              <span>{{ name }}</span>
+              <strong>{{ count }}</strong>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="muted">Sin temas políticos relevantes detectados.</p>
+      {% endif %}
+    </article>
+
+    <article class="dashboard-panel">
+      <div class="panel-title">
+        <div>
+          <span class="eyebrow">Interacción</span>
+          <h2>Calidad del debate</h2>
+        </div>
+      </div>
+
+      {% if d.interaction_quality %}
+        <div class="metric-list">
+          {% for name, count in d.interaction_quality %}
+            <div class="metric-row">
+              <span>{{ name }}</span>
+              <strong>{{ count }}</strong>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="muted">Sin ruido o interacción liviana significativa.</p>
+      {% endif %}
+    </article>
+  </section>
+</section>
+
+<section class="dashboard-tab-panel" id="tab-tonos">
+  <section class="dashboard-panel">
+    <div class="panel-title">
+      <div>
+        <span class="eyebrow">Lectura cualitativa</span>
+        <h2>Tonos detectados</h2>
+      </div>
+    </div>
+
+    {% if d.tones %}
+      <div class="tone-grid">
+        {% for name, count in d.tones %}
+          <div class="tone-pill">
+            <span>{{ name }}</span>
+            <strong>{{ count }}</strong>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="muted">Sin tonos detectados.</p>
+    {% endif %}
+  </section>
+</section>
+
+<section class="dashboard-tab-panel" id="tab-actividad">
+  <section class="dashboard-main-grid">
+    <article class="dashboard-panel">
+      <div class="panel-title">
+        <div>
+          <span class="eyebrow">Actividad reciente</span>
+          <h2>Últimas publicaciones</h2>
+        </div>
+
+        <a class="link" href="/admin/posts">Ver todas</a>
+      </div>
+
+      <div class="responsive-table">
+        <table class="table compact-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Plataforma</th>
+              <th>Autor</th>
+              <th>Estado</th>
+              <th></th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {% for post in d.latest_posts %}
+            <tr>
+              <td>#{{ post.id }}</td>
+              <td><span class="badge">{{ post.platform or 'manual' }}</span></td>
+              <td>{{ post.author_name or '—' }}</td>
+              <td>{{ post.analysis_status or '—' }}</td>
+              <td><a class="link" href="/admin/posts/{{ post.id }}">Abrir</a></td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="5" class="muted">Sin publicaciones cargadas.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </article>
+
+    <article class="dashboard-panel">
+      <div class="panel-title">
+        <div>
+          <span class="eyebrow">Informes</span>
+          <h2>Últimos informes globales</h2>
+        </div>
+
+        <a class="link" href="/admin/posts">Ver todos</a>
+      </div>
+
+      <div class="responsive-table">
+        <table class="table compact-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Fecha</th>
+              <th></th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {% for report in d.latest_global_reports %}
+            <tr>
+              <td>#{{ report.id }}</td>
+              <td>{{ report.created_at }}</td>
+              <td>
+                <div class="table-actions">
+                  <a class="link" href="/admin/global-reports/{{ report.id }}">Abrir</a>
+                  <a class="link" href="/admin/global-reports/{{ report.id }}/pdf">PDF</a>
+                </div>
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="3" class="muted">Sin informes globales generados.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </article>
+  </section>
+</section>
+
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    const tabs = document.querySelectorAll(".dashboard-tab");
+    const panels = document.querySelectorAll(".dashboard-tab-panel");
+
+    function activateTab(tabName) {
+      tabs.forEach((tab) => {
+        tab.classList.toggle("active", tab.dataset.tab === tabName);
+      });
+
+      panels.forEach((panel) => {
+        panel.classList.toggle("active", panel.id === "tab-" + tabName);
+      });
+
+      try {
+        localStorage.setItem("socialPulseDashboardTab", tabName);
+      } catch (error) {
+        // localStorage puede fallar en modo privado; no afecta el funcionamiento.
+      }
+    }
+
+    tabs.forEach((tab) => {
+      tab.addEventListener("click", function () {
+        activateTab(tab.dataset.tab);
+      });
+    });
+
+    let initialTab = "resumen";
+
+    try {
+      initialTab = localStorage.getItem("socialPulseDashboardTab") || "resumen";
+    } catch (error) {
+      initialTab = "resumen";
+    }
+
+    const exists = document.querySelector('.dashboard-tab[data-tab="' + initialTab + '"]');
+    activateTab(exists ? initialTab : "resumen");
+  });
+</script>
+{% endblock %}
