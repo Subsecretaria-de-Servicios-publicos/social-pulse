@@ -7,6 +7,8 @@ from reportlab.lib.enums import TA_LEFT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import cm
+from app.utils.datetime import format_app_datetime
+
 from reportlab.platypus import (
     Paragraph,
     SimpleDocTemplate,
@@ -146,7 +148,7 @@ def build_post_report_pdf(report) -> bytes:
     story = []
 
     story.append(_paragraph(report.title or "Informe de análisis", title_style))
-    story.append(_paragraph(f"Publicación #{report.post_id} - Generado el {report.created_at}", small_style))
+    story.append(_paragraph(f"Publicación #{report.post_id} - Generado el {format_app_datetime(report.created_at)}", small_style))
     story.append(Spacer(1, 8))
 
     kpi_data = [
@@ -334,11 +336,16 @@ def build_global_report_pdf(report) -> bytes:
     interaction_quality = raw.get("interaction_quality") or {}
     tones = raw.get("tones") or {}
     platforms = raw.get("platforms") or {}
+    commenter_ranking = raw.get("commenter_ranking") or []
+    publication_summaries = raw.get("publication_summaries") or []
+    commenter_ranking_analysis = raw.get("commenter_ranking_analysis") or (
+        "El ranking de usuarios que más comentaron permite detectar actores digitales recurrentes y priorizar seguimiento."
+    )
 
     story = []
 
     story.append(_paragraph(report.title or "Informe global", title_style))
-    story.append(_paragraph(f"Generado el {report.created_at}", small_style))
+    story.append(_paragraph(f"Generado el {format_app_datetime(report.created_at)}", small_style))
     story.append(Spacer(1, 8))
 
     kpi_data = [
@@ -379,6 +386,44 @@ def build_global_report_pdf(report) -> bytes:
     story.append(_paragraph("Análisis profundo", h2_style))
     story.append(_paragraph(report.deep_analysis, body_style))
 
+    story.append(_paragraph("Publicaciones analizadas", h2_style))
+    if publication_summaries:
+        publication_rows = [["#", "Plataforma", "Publicación", "Comentarios", "Pos.", "Neg.", "Neu."]]
+        for item in publication_summaries[:40]:
+            publication_rows.append(
+                [
+                    _safe(item.get("post_id", "-")),
+                    _clean_pdf_text(item.get("platform", "-")),
+                    _clean_pdf_text(item.get("title", "Sin texto")),
+                    _safe(item.get("total_comments", 0)),
+                    _safe(item.get("positive", 0)),
+                    _safe(item.get("negative", 0)),
+                    _safe(item.get("neutral", 0)),
+                ]
+            )
+
+        publication_table = Table(
+            publication_rows,
+            colWidths=[1.0 * cm, 2.2 * cm, 7.2 * cm, 2.0 * cm, 1.2 * cm, 1.2 * cm, 1.2 * cm],
+            repeatRows=1,
+        )
+        publication_table.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#f1f5f9")),
+                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                    ("FONTSIZE", (0, 0), (-1, -1), 6.8),
+                    ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#e2e8f0")),
+                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                    ("TOPPADDING", (0, 0), (-1, -1), 4),
+                ]
+            )
+        )
+        story.append(publication_table)
+    else:
+        story.append(_paragraph("No se registraron publicaciones analizadas en este informe.", body_style))
+
     story.append(_paragraph("Plataformas relevadas", h2_style))
     platforms_text = "<br/>".join([f"- {k}: {v}" for k, v in platforms.items()]) or "Sin plataformas."
     story.append(_paragraph(platforms_text, body_style))
@@ -394,6 +439,44 @@ def build_global_report_pdf(report) -> bytes:
     story.append(_paragraph("Tonos detectados", h2_style))
     tones_text = "<br/>".join([f"- {k}: {v}" for k, v in tones.items()]) or "Sin tonos detectados."
     story.append(_paragraph(tones_text, body_style))
+
+    story.append(_paragraph("Usuarios más activos", h2_style))
+    story.append(_paragraph(commenter_ranking_analysis, body_style))
+
+    if commenter_ranking:
+        user_rows = [["Usuario", "Total", "Pos.", "Neg.", "Neu."]]
+        for item in commenter_ranking[:20]:
+            user_rows.append(
+                [
+                    _clean_pdf_text(item.get("name", "-")),
+                    _safe(item.get("total", 0)),
+                    _safe(item.get("positive", 0)),
+                    _safe(item.get("negative", 0)),
+                    _safe(item.get("neutral", 0)),
+                ]
+            )
+
+        user_table = Table(
+            user_rows,
+            colWidths=[7.5 * cm, 2 * cm, 2 * cm, 2 * cm, 2 * cm],
+            repeatRows=1,
+        )
+        user_table.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#f1f5f9")),
+                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                    ("FONTSIZE", (0, 0), (-1, -1), 7.2),
+                    ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#e2e8f0")),
+                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                    ("TOPPADDING", (0, 0), (-1, -1), 4),
+                ]
+            )
+        )
+        story.append(user_table)
+    else:
+        story.append(_paragraph("Sin usuarios detectados.", body_style))
 
     story.append(_paragraph("Interacciones acumuladas", h2_style))
 

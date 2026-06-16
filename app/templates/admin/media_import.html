@@ -1,0 +1,53 @@
+{% extends "admin/base.html" %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <span class="eyebrow">Importador</span>
+    <h1>Importar medios desde Excel</h1>
+    <p>Formato esperado: Medio, Localidad, Web, Facebook, Instagram y TikTok.</p>
+  </div>
+  <a class="btn secondary" href="/admin/media">Volver</a>
+</header>
+
+<section class="card">
+  <h2>Subir archivo</h2>
+  <form method="post" action="/admin/media/import" enctype="multipart/form-data" class="form-grid">
+    <label class="full">Archivo Excel
+      <input type="file" name="excel_file" accept=".xlsx,.xlsm" required>
+    </label>
+    <div class="full">
+      <button class="btn" type="submit">Importar</button>
+    </div>
+  </form>
+</section>
+
+{% if error %}
+  <section class="card alert-card">
+    <h2>Error</h2>
+    <p>{{ error }}</p>
+  </section>
+{% endif %}
+
+{% if result %}
+  <section class="card">
+    <h2>Resultado de importación</h2>
+    <div class="kpi-grid">
+      <article class="kpi"><span>Creados</span><strong>{{ result.created }}</strong></article>
+      <article class="kpi"><span>Actualizados</span><strong>{{ result.updated }}</strong></article>
+      <article class="kpi"><span>Redes cargadas</span><strong>{{ result.social_accounts_upserted }}</strong></article>
+      <article class="kpi"><span>Contactos</span><strong>{{ result.contacts_created }}</strong></article>
+      <article class="kpi"><span>Omitidos</span><strong>{{ result.skipped }}</strong></article>
+    </div>
+    {% if result.errors %}
+      <h3>Observaciones</h3>
+      <ul class="clean-list">
+        {% for err in result.errors %}<li>{{ err }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+    <div class="inline-actions">
+      <a class="btn" href="/admin/media">Ver medios</a>
+      <a class="btn secondary" href="/admin/media/ranking">Ver ranking</a>
+    </div>
+  </section>
+{% endif %}
+{% endblock %}

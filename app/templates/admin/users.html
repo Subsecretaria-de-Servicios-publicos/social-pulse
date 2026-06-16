@@ -1,0 +1,52 @@
+{% extends "admin/base.html" %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Administración</span>
+    <h1>Usuarios</h1>
+    <p>Administración de accesos, roles y estado de usuarios.</p>
+  </div>
+  <a class="btn" href="/admin/users/new">Nuevo usuario</a>
+</div>
+
+<div class="card">
+  <div class="responsive-table admin-table-wrap">
+    <table class="table admin-table">
+      <thead>
+        <tr>
+          <th class="col-id">ID</th>
+          <th>Usuario</th>
+          <th>Rol</th>
+          <th>Estado</th>
+          <th>Cambio clave</th>
+          <th class="col-actions">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for user in users %}
+        <tr>
+          <td class="text-muted">#{{ user.id }}</td>
+          <td>
+            <strong>{{ user.full_name }}</strong><br>
+            <span class="muted small-text">{{ user.email }}</span>
+          </td>
+          <td><span class="badge">{{ user.role }}</span></td>
+          <td>{% if user.is_active %}<span class="badge success">Activo</span>{% else %}<span class="badge danger">Inactivo</span>{% endif %}</td>
+          <td>{% if user.must_change_password %}<span class="badge warning">Sí</span>{% else %}<span class="muted">No</span>{% endif %}</td>
+          <td>
+            <div class="table-actions action-buttons">
+              <a class="btn btn-sm btn-soft" href="/admin/users/{{ user.id }}/edit">Editar</a>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="6" class="muted empty-cell">No hay usuarios cargados.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

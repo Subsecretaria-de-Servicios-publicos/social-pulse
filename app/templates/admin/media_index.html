@@ -1,0 +1,171 @@
+{% extends "admin/base.html" %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <span class="eyebrow">Medios e influencia</span>
+    <h1>Mapa de medios</h1>
+    <p>Gestión de medios, sitio web, redes sociales y presencia territorial para el ranking de influencia digital.</p>
+  </div>
+  <div class="inline-actions">
+    {% if current_user and current_user.can_operate %}
+      <a class="btn" href="/admin/media/new">Nuevo medio</a>
+      <a class="btn ghost" href="/admin/media/import">Importar Excel</a>
+      <form method="post" action="/admin/media/ranking/recalculate" class="inline-form">
+        <button class="btn secondary" type="submit">Recalcular ranking</button>
+      </form>
+    {% endif %}
+    <a class="btn secondary" href="/admin/media/ranking">Ver ranking</a>
+  </div>
+</header>
+
+<section class="kpi-grid">
+  <article class="kpi"><span>Medios activos</span><strong>{{ dashboard.total_outlets }}</strong></article>
+  <article class="kpi"><span>Cuentas activas</span><strong>{{ dashboard.total_accounts }}</strong></article>
+  <article class="kpi"><span>Facebook</span><strong>{{ dashboard.by_platform.FACEBOOK }}</strong></article>
+  <article class="kpi"><span>Instagram</span><strong>{{ dashboard.by_platform.INSTAGRAM }}</strong></article>
+  <article class="kpi"><span>TikTok</span><strong>{{ dashboard.by_platform.TIKTOK }}</strong></article>
+  <article class="kpi"><span>Sitios web</span><strong>{{ dashboard.by_platform.WEB }}</strong></article>
+</section>
+
+<section class="grid-2">
+  <article class="card">
+    <h2>Top influencia</h2>
+    {% if dashboard.latest_scores %}
+      <div class="metric-list">
+        {% for score in dashboard.latest_scores %}
+          <div class="metric-row">
+            <span>{{ score.media_outlet.name }}</span>
+            <strong>{{ "%.2f"|format(score.score_total) }}</strong>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="muted">Todavía no hay ranking calculado. Cargá métricas o generá una medición por período.</p>
+    {% endif %}
+  </article>
+
+  <article class="card">
+    <h2>Distribución territorial</h2>
+    {% if dashboard.by_locality %}
+      <div class="metric-list">
+        {% for loc, count in dashboard.by_locality %}
+          <div class="metric-row">
+            <span>{{ loc or 'Sin localidad' }}</span>
+            <strong>{{ count }}</strong>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="muted">Sin datos cargados.</p>
+    {% endif %}
+  </article>
+</section>
+
+<section class="card">
+  <div class="section-head">
+    <div>
+      <h2>Listado de medios</h2>
+      <p class="muted">Total filtrado: {{ listing["total"] }}</p>
+    </div>
+  </div>
+
+  <form method="get" action="/admin/media" class="form-grid filters-form">
+    <label>Buscar
+      <input type="text" name="q" value="{{ q }}" placeholder="Nombre o web">
+    </label>
+    <label>Localidad
+      <select name="locality">
+        <option value="">Todas</option>
+        {% for loc in listing["localities"] %}
+          <option value="{{ loc }}" {% if locality == loc %}selected{% endif %}>{{ loc }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <div class="full inline-actions">
+      <button class="btn" type="submit">Filtrar</button>
+      <a class="btn ghost" href="/admin/media">Limpiar</a>
+    </div>
+  </form>
+
+  <div class="media-list-grid">
+    {% for outlet in listing["items"] %}
+      <article class="media-list-card">
+        <div class="media-list-head">
+          <div>
+            <h3 class="media-list-title">{{ outlet.name }}</h3>
+            <div class="media-list-subtitle">{{ outlet.locality or 'Sin localidad' }}</div>
+          </div>
+          <span class="status-pill {% if not outlet.is_active %}inactive{% endif %}">{{ 'Activo' if outlet.is_active else 'Inactivo' }}</span>
+        </div>
+
+        <div class="media-list-web">
+          {% if outlet.website_url %}
+            <strong>Web:</strong> <a href="{{ outlet.website_url }}" target="_blank" rel="noopener">{{ outlet.website_url }}</a>
+          {% else %}
+            <span class="muted">Sin sitio web cargado</span>
+          {% endif %}
+        </div>
+
+        <div class="media-list-badges">
+          {% for account in outlet.social_accounts if account.is_active %}
+            <span class="badge">{{ account.platform }}</span>
+          {% else %}
+            <span class="muted">Sin redes activas</span>
+          {% endfor %}
+          {% if outlet.website_url %}<span class="badge">WEB</span>{% endif %}
+        </div>
+
+        <div class="media-list-footer">
+          <a class="link" href="/admin/media/{{ outlet.id }}">Ver detalle</a>
+          {% if current_user and current_user.can_operate %}
+            <div class="row-actions">
+              <a class="btn ghost" href="/admin/media/{{ outlet.id }}/edit">Editar</a>
+              <form class="inline-delete-form" method="post" action="/admin/media/{{ outlet.id }}/delete" onsubmit="return confirm('¿Desactivar este medio? No se borran las mediciones históricas.');">
+                <button type="submit" class="btn danger">Eliminar</button>
+              </form>
+            </div>
+          {% endif %}
+        </div>
+      </article>
+    {% else %}
+      <div class="empty-state">No hay medios cargados con los filtros actuales.</div>
+    {% endfor %}
+  </div>
+
+  <div class="pagination">
+    {% if listing["page"] > 1 %}
+      <a class="btn ghost" href="/admin/media?page={{ listing['page'] - 1 }}&q={{ q }}&locality={{ locality }}">Anterior</a>
+    {% endif %}
+    <span>Página {{ listing["page"] }} de {{ listing["pages"] }}</span>
+    {% if listing["page"] < listing["pages"] %}
+      <a class="btn ghost" href="/admin/media?page={{ listing['page'] + 1 }}&q={{ q }}&locality={{ locality }}">Siguiente</a>
+    {% endif %}
+  </div>
+</section>
+
+<section class="card">
+  <h2>Medios con fuentes faltantes</h2>
+  {% if dashboard.missing_networks %}
+    <div class="media-list-grid">
+      {% for row in dashboard.missing_networks %}
+        <article class="media-list-card">
+          <div class="media-list-head">
+            <div>
+              <h3 class="media-list-title">{{ row.outlet.name }}</h3>
+              <div class="media-list-subtitle">Fuentes pendientes para completar presencia digital</div>
+            </div>
+          </div>
+          <div class="media-list-badges">
+            {% for m in row.missing %}<span class="badge muted-badge">{{ m }}</span>{% endfor %}
+          </div>
+          {% if current_user and current_user.can_operate %}
+            <div><a class="btn ghost" href="/admin/media/{{ row.outlet.id }}/edit">Completar datos</a></div>
+          {% endif %}
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="muted">Todos los medios cargados tienen las fuentes previstas completas.</p>
+  {% endif %}
+</section>
+{% endblock %}

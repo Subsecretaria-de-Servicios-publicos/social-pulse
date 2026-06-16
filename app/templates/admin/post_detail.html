@@ -238,7 +238,7 @@
             <td>
               <strong>{{ report.title }}</strong>
             </td>
-            <td>{{ report.created_at }}</td>
+            <td>{{ report.created_at|local_datetime }}</td>
             <td>
               <div class="table-actions">
                 <a class="link" href="/admin/reports/{{ report.id }}">

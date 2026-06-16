@@ -1,0 +1,59 @@
+{% extends "admin/base.html" %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <span class="eyebrow">Nueva medición</span>
+    <h1>Crear medición por período</h1>
+    <p>El sistema generará una grilla interna con todos los medios, redes y sitio web existente para completar los datos del período.</p>
+  </div>
+  <a class="btn secondary" href="/admin/media/measurements">Volver</a>
+</header>
+
+{% if error %}
+  <section class="card alert-card"><strong>Error:</strong> {{ error }}</section>
+{% endif %}
+
+<section class="card">
+  <form method="post" action="/admin/media/measurements/new" class="form-grid">
+    <label class="full">Nombre de la medición
+      <input type="text" name="name" required value="{{ old.name if old else '' }}" placeholder="Ej: Relevamiento medios - últimas 72 hs">
+    </label>
+
+    <label>Fecha desde
+      <input type="date" name="period_start" required value="{{ old.period_start if old else '' }}">
+    </label>
+
+    <label>Fecha hasta
+      <input type="date" name="period_end" required value="{{ old.period_end if old else '' }}">
+    </label>
+
+    <label>Localidad
+      <select name="locality_filter">
+        <option value="">Todas</option>
+        {% for loc in localities %}
+          <option value="{{ loc }}" {% if old and old.locality_filter == loc %}selected{% endif %}>{{ loc }}</option>
+        {% endfor %}
+      </select>
+    </label>
+
+    <fieldset class="full checkbox-panel">
+      <legend>Fuentes a medir</legend>
+      {% for p in platforms %}
+        <label class="checkbox-inline">
+          <input type="checkbox" name="platforms" value="{{ p }}" {% if not old or p in old.platforms %}checked{% endif %}> {{ 'Sitio web' if p == 'WEB' else p }}
+        </label>
+      {% endfor %}
+    </fieldset>
+
+    <div class="full inline-actions">
+      <button class="btn" type="submit">Crear medición</button>
+      <a class="btn secondary" href="/admin/media/measurements">Cancelar</a>
+    </div>
+  </form>
+</section>
+
+<section class="card soft-card">
+  <h2>Cómo se usa</h2>
+  <p>Después de crear la medición, vas a completar seguidores/audiencia, publicaciones/notas, reacciones/interacciones, comentarios, compartidos y visualizaciones/lecturas en una tabla editable. Luego el sistema calcula el ranking del período.</p>
+</section>
+{% endblock %}

@@ -1,0 +1,58 @@
+{% extends "admin/base.html" %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{% if user %}Editar usuario{% else %}Nuevo usuario{% endif %}</h1>
+    <p>Definí credenciales, rol y estado de acceso.</p>
+  </div>
+  <a class="btn secondary" href="/admin/users">Volver</a>
+</div>
+
+<div class="card narrow-card">
+  {% if error %}
+    <div class="alert error">{{ error }}</div>
+  {% endif %}
+
+  <form method="post" class="form-grid">
+    <label>
+      Nombre completo
+      <input type="text" name="full_name" value="{{ (form.full_name if form is defined and form else user.full_name if user else '') }}" required>
+    </label>
+    <label>
+      Email
+      <input type="email" name="email" value="{{ (form.email if form is defined and form else user.email if user else '') }}" required>
+    </label>
+
+    <label>
+      Rol
+      {% set selected_role = form.role if form is defined and form else user.role if user else 'LECTOR' %}
+      <select name="role" required>
+        {% for role in valid_roles %}
+          <option value="{{ role }}" {% if selected_role == role %}selected{% endif %}>{{ role }}</option>
+        {% endfor %}
+      </select>
+    </label>
+
+    <label>
+      Contraseña {% if user %}<span class="muted">(dejar vacío para no cambiar)</span>{% endif %}
+      <input type="password" name="password" {% if not user %}required{% endif %} minlength="8">
+    </label>
+
+    <label class="check-row">
+      <input type="checkbox" name="is_active" {% if not user or user.is_active %}checked{% endif %}>
+      Usuario activo
+    </label>
+
+    <label class="check-row">
+      <input type="checkbox" name="must_change_password" {% if user and user.must_change_password %}checked{% endif %}>
+      Obligar cambio de contraseña
+    </label>
+
+    <div class="full inline-actions">
+      <button type="submit" class="btn">Guardar</button>
+      <a class="btn secondary" href="/admin/users">Cancelar</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

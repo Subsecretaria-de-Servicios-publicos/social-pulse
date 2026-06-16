@@ -3,6 +3,7 @@
 {% block content %}
 <header class="page-head">
   <div>
+    <span class="eyebrow">Publicaciones</span>
     <h1>Publicaciones analizadas</h1>
     <p>
       Listado de publicaciones cargadas desde análisis manual.
@@ -10,19 +11,23 @@
     </p>
   </div>
 
-  <div class="inline-actions">
+  <div class="inline-actions page-actions-right">
+    <a class="btn" href="/admin/manual-analysis">Crear análisis manual</a>
     <form method="post" action="/admin/posts/global-report">
       <button class="btn secondary" type="submit">Generar informe global</button>
     </form>
-
-    <a class="btn" href="/admin/manual-analysis">Crear análisis manual</a>
   </div>
 </header>
 
-<section class="card filter-card">
-  <h2>Filtrar publicaciones</h2>
+<section class="card filter-card compact-filter-card">
+  <div class="section-title-row">
+    <div>
+      <h2>Filtrar publicaciones</h2>
+      <p class="muted mb-0">Usá los filtros para ubicar publicaciones por plataforma, estado, texto o fecha.</p>
+    </div>
+  </div>
 
-  <form method="get" action="/admin/posts" class="filter-grid">
+  <form method="get" action="/admin/posts" class="filter-grid filter-grid-compact">
     <label>
       Plataforma
       <select name="platform">
@@ -46,7 +51,7 @@
       </select>
     </label>
 
-    <label>
+    <label class="filter-span-2">
       Buscar
       <input
         type="text"
@@ -66,38 +71,38 @@
       <input type="date" name="date_to" value="{{ date_to }}">
     </label>
 
-    <div class="filter-actions">
+    <div class="filter-actions filter-actions-row filter-span-2">
       <button class="btn" type="submit">Aplicar filtros</button>
-      <a class="btn secondary" href="/admin/posts">Limpiar</a>
+      <a class="btn btn-ghost" href="/admin/posts">Limpiar</a>
     </div>
   </form>
 </section>
 
 <section class="card">
-  <div class="section-head">
+  <div class="section-head compact-head">
     <div>
       <h2>Publicaciones cargadas</h2>
-      <p class="muted">Página {{ page }} de {{ posts_pages }}</p>
+      <p class="muted mb-0">Página {{ page }} de {{ posts_pages }}</p>
     </div>
   </div>
 
-  <div class="responsive-table">
-    <table class="table">
+  <div class="responsive-table admin-table-wrap">
+    <table class="table admin-table">
       <thead>
         <tr>
-          <th>ID</th>
+          <th class="col-id">ID</th>
           <th>Plataforma</th>
           <th>Autor</th>
           <th>Extracción</th>
           <th>Análisis</th>
-          <th>Acciones</th>
+          <th class="col-actions">Acciones</th>
         </tr>
       </thead>
 
       <tbody>
         {% for post in posts %}
         <tr>
-          <td>#{{ post.id }}</td>
+          <td class="text-muted">#{{ post.id }}</td>
 
           <td>
             <span class="badge">{{ post.platform or 'manual' }}</span>
@@ -105,20 +110,20 @@
 
           <td>{{ post.author_name or '—' }}</td>
 
-          <td>{{ post.extraction_status or '—' }}</td>
+          <td><span class="text-muted">{{ post.extraction_status or '—' }}</span></td>
 
-          <td>{{ post.analysis_status or '—' }}</td>
+          <td><span class="badge status-{{ (post.analysis_status or 'pending')|lower }}">{{ post.analysis_status or '—' }}</span></td>
 
           <td>
-            <div class="table-actions">
-              <a class="link" href="/admin/posts/{{ post.id }}">Abrir</a>
-              <a class="link" href="/admin/posts/{{ post.id }}/edit">Editar</a>
+            <div class="table-actions action-buttons">
+              <a class="btn btn-sm btn-soft" href="/admin/posts/{{ post.id }}">Abrir</a>
+              <a class="btn btn-sm btn-ghost" href="/admin/posts/{{ post.id }}/edit">Editar</a>
             </div>
           </td>
         </tr>
         {% else %}
         <tr>
-          <td colspan="6" class="muted">No hay publicaciones que coincidan con los filtros.</td>
+          <td colspan="6" class="muted empty-cell">No hay publicaciones que coincidan con los filtros.</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -128,29 +133,34 @@
   {% if posts_pages > 1 %}
   <nav class="pagination">
     {% if page > 1 %}
-      <a class="page-link" href="/admin/posts?page={{ page - 1 }}&reports_page={{ reports_page }}&{{ posts_query_string }}">Anterior</a>
+      <a class="btn btn-sm btn-ghost" href="/admin/posts?page={{ page - 1 }}&reports_page={{ reports_page }}&{{ posts_query_string }}">Anterior</a>
     {% endif %}
 
     <span class="page-current">Página {{ page }} de {{ posts_pages }}</span>
 
     {% if page < posts_pages %}
-      <a class="page-link" href="/admin/posts?page={{ page + 1 }}&reports_page={{ reports_page }}&{{ posts_query_string }}">Siguiente</a>
+      <a class="btn btn-sm btn-ghost" href="/admin/posts?page={{ page + 1 }}&reports_page={{ reports_page }}&{{ posts_query_string }}">Siguiente</a>
     {% endif %}
   </nav>
   {% endif %}
 </section>
 
-<section class="card filter-card">
-  <h2>Filtrar informes globales</h2>
+<section class="card filter-card compact-filter-card">
+  <div class="section-title-row">
+    <div>
+      <h2>Filtrar informes globales</h2>
+      <p class="muted mb-0">Buscá informes generados por título o rango de fechas.</p>
+    </div>
+  </div>
 
-  <form method="get" action="/admin/posts" class="filter-grid">
+  <form method="get" action="/admin/posts" class="filter-grid filter-grid-compact">
     <input type="hidden" name="platform" value="{{ platform }}">
     <input type="hidden" name="analysis_status" value="{{ analysis_status }}">
     <input type="hidden" name="q" value="{{ q }}">
     <input type="hidden" name="date_from" value="{{ date_from }}">
     <input type="hidden" name="date_to" value="{{ date_to }}">
 
-    <label>
+    <label class="filter-span-2">
       Buscar por título
       <input
         type="text"
@@ -170,59 +180,68 @@
       <input type="date" name="report_date_to" value="{{ report_date_to }}">
     </label>
 
-    <div class="filter-actions">
+    <div class="filter-actions filter-actions-row filter-span-2">
       <button class="btn" type="submit">Filtrar informes</button>
-      <a class="btn secondary" href="/admin/posts">Limpiar todo</a>
+      <a class="btn btn-ghost" href="/admin/posts">Limpiar todo</a>
     </div>
   </form>
 </section>
 
 <section class="card">
-  <div class="section-head">
+  <div class="section-head compact-head">
     <div>
       <h2>Informes globales</h2>
-      <p class="muted">
+      <p class="muted mb-0">
         Total filtrado: {{ total_global_reports }} informes.
         Página {{ reports_page }} de {{ global_reports_pages }}.
       </p>
     </div>
   </div>
 
-  <div class="responsive-table">
-    <table class="table">
+  <div class="responsive-table admin-table-wrap">
+    <table class="table admin-table">
       <thead>
         <tr>
-          <th>ID</th>
+          <th class="col-id">ID</th>
           <th>Título</th>
+          <th>Tipo</th>
           <th>Fecha</th>
-          <th>Acciones</th>
+          <th class="col-actions">Acciones</th>
         </tr>
       </thead>
 
       <tbody>
         {% for report in global_reports %}
         <tr>
-          <td>#{{ report.id }}</td>
-          <td>{{ report.title }}</td>
-          <td>{{ report.created_at }}</td>
+          <td class="text-muted">#{{ report.id }}</td>
           <td>
-            <div class="table-actions">
-              <a class="link" href="/admin/global-reports/{{ report.id }}">Abrir</a>
-              <a class="link" href="/admin/global-reports/{{ report.id }}/pdf">Descargar PDF</a>
-
+            <strong>{{ report.title }}</strong>
+            {% if report.report_type == 'batch' and report.batch_id %}
+              <div class="text-muted small">Lista #{{ report.batch_id }}</div>
+            {% endif %}
+          </td>
+          <td>
+            <span class="badge">{{ report.type_label }}</span>
+          </td>
+          <td class="text-muted nowrap">{{ report.created_at|local_datetime }}</td>
+          <td>
+            <div class="table-actions action-buttons">
+              <a class="btn btn-sm btn-soft" href="/admin/global-reports/{{ report.id }}{% if report.report_type == 'batch' %}?type=batch{% endif %}">Abrir</a>
+              <a class="btn btn-sm" href="/admin/global-reports/{{ report.id }}/pdf{% if report.report_type == 'batch' %}?type=batch{% endif %}">PDF</a>
               <form
                 method="post"
-                action="/admin/global-reports/{{ report.id }}/delete"
+                action="/admin/global-reports/{{ report.id }}/delete{% if report.report_type == 'batch' %}?type=batch{% endif %}"
+                class="inline-delete-form"
                 onsubmit="return confirm('¿Seguro que querés eliminar este informe global?');"
               >
-                <button class="link-button danger-text" type="submit">Eliminar</button>
+                <button class="btn btn-sm btn-danger-outline" type="submit">Eliminar</button>
               </form>
             </div>
           </td>
         </tr>
         {% else %}
         <tr>
-          <td colspan="4" class="muted">No hay informes globales que coincidan con los filtros.</td>
+          <td colspan="5" class="muted empty-cell">No hay informes globales que coincidan con los filtros.</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -232,13 +251,13 @@
   {% if global_reports_pages > 1 %}
   <nav class="pagination">
     {% if reports_page > 1 %}
-      <a class="page-link" href="/admin/posts?page={{ page }}&reports_page={{ reports_page - 1 }}&{{ posts_query_string }}">Anterior</a>
+      <a class="btn btn-sm btn-ghost" href="/admin/posts?page={{ page }}&reports_page={{ reports_page - 1 }}&{{ posts_query_string }}">Anterior</a>
     {% endif %}
 
     <span class="page-current">Página {{ reports_page }} de {{ global_reports_pages }}</span>
 
     {% if reports_page < global_reports_pages %}
-      <a class="page-link" href="/admin/posts?page={{ page }}&reports_page={{ reports_page + 1 }}&{{ posts_query_string }}">Siguiente</a>
+      <a class="btn btn-sm btn-ghost" href="/admin/posts?page={{ page }}&reports_page={{ reports_page + 1 }}&{{ posts_query_string }}">Siguiente</a>
     {% endif %}
   </nav>
   {% endif %}

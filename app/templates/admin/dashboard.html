@@ -247,6 +247,7 @@
           <thead>
             <tr>
               <th>ID</th>
+              <th>Tipo</th>
               <th>Fecha</th>
               <th></th>
             </tr>
@@ -256,17 +257,24 @@
             {% for report in d.latest_global_reports %}
             <tr>
               <td>#{{ report.id }}</td>
-              <td>{{ report.created_at }}</td>
+              <td>
+                {% if report.report_type == 'batch' %}
+                  <span class="badge">Lista</span>
+                {% else %}
+                  <span class="badge">General</span>
+                {% endif %}
+              </td>
+              <td>{{ report.created_at|local_datetime }}</td>
               <td>
                 <div class="table-actions">
-                  <a class="link" href="/admin/global-reports/{{ report.id }}">Abrir</a>
-                  <a class="link" href="/admin/global-reports/{{ report.id }}/pdf">PDF</a>
+                  <a class="link" href="/admin/global-reports/{{ report.id }}{% if report.report_type == 'batch' %}?type=batch{% endif %}">Abrir</a>
+                  <a class="link" href="/admin/global-reports/{{ report.id }}/pdf{% if report.report_type == 'batch' %}?type=batch{% endif %}">PDF</a>
                 </div>
               </td>
             </tr>
             {% else %}
             <tr>
-              <td colspan="3" class="muted">Sin informes globales generados.</td>
+              <td colspan="4" class="muted">Sin informes globales generados.</td>
             </tr>
             {% endfor %}
           </tbody>

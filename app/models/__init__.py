@@ -15,4 +15,7 @@ __all__ = [
     "SocialPost",
     "SocialReaction",
     "SocialUser",
+    "User",
 ]
+
+from .user import User

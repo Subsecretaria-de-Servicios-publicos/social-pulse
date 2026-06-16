@@ -12,6 +12,7 @@ from app.models.social_post import SocialPost
 from app.models.social_user import SocialUser
 from app.services.analysis_service import analyze_post_comments, build_report
 from app.services.platform_service import detect_platform
+from app.utils.datetime import format_app_datetime
 
 
 # ============================================================
@@ -914,6 +915,159 @@ def process_batch(db: Session, batch_id: int) -> dict:
     }
 
 
+
+def _comment_user_label(comment: SocialComment, fallback_platform: str | None = None) -> tuple[str, str]:
+    """Devuelve nombre visible y plataforma para el ranking de comentaristas."""
+    user = getattr(comment, "user", None)
+
+    name = None
+    platform = fallback_platform or "-"
+
+    if user:
+        name = (user.username or user.display_name or "").strip()
+        platform = (user.platform or platform or "-").strip() or "-"
+
+    if not name:
+        raw = comment.raw_data or {}
+        name = (
+            raw.get("author_name")
+            or raw.get("author")
+            or raw.get("username")
+            or raw.get("name")
+            or "Usuario no disponible"
+        )
+
+    return _normalize_name(str(name)), platform
+
+
+def _dominant_commenter_profile(item: dict) -> str:
+    positive = int(item.get("positive") or 0)
+    negative = int(item.get("negative") or 0)
+    neutral = int(item.get("neutral") or 0)
+
+    if positive > negative and positive >= neutral:
+        return "apoyo recurrente"
+    if negative > positive and negative >= neutral:
+        return "crítica/reclamo recurrente"
+    if neutral >= positive and neutral >= negative:
+        return "interacción neutral o liviana"
+    return "mixto"
+
+
+def _build_batch_commenter_ranking(posts: list[SocialPost], comments_by_post: dict[int, list[SocialComment]], analyses_by_comment_id: dict[int, CommentAnalysis]) -> list[dict]:
+    ranking_map: dict[tuple[str, str], dict] = {}
+
+    for post in posts:
+        comments = comments_by_post.get(post.id, [])
+        for comment in comments:
+            name, platform = _comment_user_label(comment, post.platform)
+            key = (platform, name)
+
+            item = ranking_map.setdefault(
+                key,
+                {
+                    "name": name,
+                    "platform": platform,
+                    "total": 0,
+                    "positive": 0,
+                    "negative": 0,
+                    "neutral": 0,
+                },
+            )
+
+            item["total"] += 1
+
+            analysis = analyses_by_comment_id.get(comment.id)
+            sentiment = (getattr(analysis, "sentiment", None) or "neutral").lower()
+
+            if sentiment == "positive":
+                item["positive"] += 1
+            elif sentiment == "negative":
+                item["negative"] += 1
+            else:
+                item["neutral"] += 1
+
+    ranking = sorted(
+        ranking_map.values(),
+        key=lambda item: (item.get("total", 0), item.get("positive", 0), item.get("negative", 0)),
+        reverse=True,
+    )
+
+    for index, item in enumerate(ranking, start=1):
+        item["rank"] = index
+        item["dominant_profile"] = _dominant_commenter_profile(item)
+
+    return ranking[:50]
+
+
+def _format_post_datetime(value) -> str:
+    if not value:
+        return "-"
+    try:
+        return format_app_datetime(value, "%Y-%m-%d %H:%M")
+    except Exception:
+        return str(value)
+
+
+def _short_post_text(value: str | None, limit: int = 220) -> str:
+    text = (value or "").strip()
+    if len(text) <= limit:
+        return text
+    return text[:limit].rstrip() + "..."
+
+
+def _post_report_title(post: SocialPost) -> str:
+    raw = post.raw_data or {}
+    value = (
+        raw.get("publication_title")
+        or raw.get("title")
+        or raw.get("post_title")
+        or post.post_text
+        or post.url
+        or f"Publicación #{post.id}"
+    )
+    return _short_post_text(str(value), 220)
+
+
+def _build_batch_publication_summaries(posts: list[SocialPost], comments_by_post: dict[int, list[SocialComment]], analyses_by_comment_id: dict[int, CommentAnalysis]) -> list[dict]:
+    summaries = []
+
+    for post in posts:
+        comments = comments_by_post.get(post.id, [])
+        positive = negative = neutral = 0
+        topic_counter = Counter()
+
+        for comment in comments:
+            analysis = analyses_by_comment_id.get(comment.id)
+            sentiment = (getattr(analysis, "sentiment", None) or "neutral").lower()
+            if sentiment == "positive":
+                positive += 1
+            elif sentiment == "negative":
+                negative += 1
+            else:
+                neutral += 1
+
+            topic = getattr(analysis, "topic", None) or "general"
+            topic_counter[topic] += 1
+
+        summaries.append(
+            {
+                "post_id": post.id,
+                "platform": post.platform or "manual",
+                "author": post.author_name or post.author_handle or "-",
+                "published_at": _format_post_datetime(post.published_at),
+                "url": post.url or "-",
+                "title": _post_report_title(post),
+                "total_comments": len(comments),
+                "positive": positive,
+                "negative": negative,
+                "neutral": neutral,
+                "main_topic": topic_counter.most_common(1)[0][0] if topic_counter else "general",
+            }
+        )
+
+    return summaries
+
 def build_global_batch_report(db: Session, batch_id: int) -> BatchReport:
     """
     Consolida el informe global de la lista.
@@ -943,6 +1097,8 @@ def build_global_batch_report(db: Session, batch_id: int) -> BatchReport:
 
     relevant_comments = []
     post_report_summaries = []
+    comments_by_post: dict[int, list[SocialComment]] = {}
+    analyses_by_comment_id: dict[int, CommentAnalysis] = {}
 
     for post in posts:
         platform_counter[post.platform or "manual"] += 1
@@ -958,15 +1114,23 @@ def build_global_batch_report(db: Session, batch_id: int) -> BatchReport:
             .filter(SocialComment.post_id == post.id)
             .all()
         )
+        comments_by_post[post.id] = comments
 
         total_comments += len(comments)
 
-        for comment in comments:
-            analysis = (
+        comment_ids = [comment.id for comment in comments]
+        analyses = []
+        if comment_ids:
+            analyses = (
                 db.query(CommentAnalysis)
-                .filter(CommentAnalysis.comment_id == comment.id)
-                .first()
+                .filter(CommentAnalysis.comment_id.in_(comment_ids))
+                .all()
             )
+            for item in analyses:
+                analyses_by_comment_id[item.comment_id] = item
+
+        for comment in comments:
+            analysis = analyses_by_comment_id.get(comment.id)
 
             if analysis:
                 sentiment_counter[analysis.sentiment or "neutral"] += 1
@@ -1005,6 +1169,24 @@ def build_global_batch_report(db: Session, batch_id: int) -> BatchReport:
                     }
                 )
 
+    commenter_ranking = _build_batch_commenter_ranking(
+        posts=posts,
+        comments_by_post=comments_by_post,
+        analyses_by_comment_id=analyses_by_comment_id,
+    )
+
+    publication_summaries = _build_batch_publication_summaries(
+        posts=posts,
+        comments_by_post=comments_by_post,
+        analyses_by_comment_id=analyses_by_comment_id,
+    )
+
+    commenter_ranking_analysis = (
+        "La sección Usuarios más activos permite identificar cuentas con participación recurrente. "
+        "No debe interpretarse automáticamente como influencia política, pero sí como una señal operativa para "
+        "monitorear apoyos activos, críticas repetidas, demandas ciudadanas y conversación de baja intensidad."
+    )
+
     positive = sentiment_counter.get("positive", 0)
     negative = sentiment_counter.get("negative", 0)
     neutral = sentiment_counter.get("neutral", 0)
@@ -1038,6 +1220,20 @@ def build_global_batch_report(db: Session, batch_id: int) -> BatchReport:
         f"Compartidos: {reaction_totals.get('share', 0)}."
     )
 
+    ranking_text = ", ".join(
+        [f"{item.get('name', 'Usuario no disponible')} ({item.get('total', 0)})" for item in commenter_ranking[:10]]
+    ) or "sin usuarios recurrentes detectados"
+
+    publications_text = "\n".join(
+        [
+            f"- Publicación #{item.get('post_id')} · {item.get('platform', '-')} · "
+            f"{item.get('total_comments', 0)} comentarios · "
+            f"Tema principal: {item.get('main_topic', 'general')} · "
+            f"{item.get('title', 'Sin texto')}"
+            for item in publication_summaries[:30]
+        ]
+    ) or "sin publicaciones analizadas"
+
     executive_summary = (
         f"La lista '{batch.title}' contiene {total_posts} publicaciones "
         f"y {total_comments} comentarios importados y analizados. "
@@ -1063,6 +1259,8 @@ def build_global_batch_report(db: Session, batch_id: int) -> BatchReport:
         f"{topics_text}\n\n"
         f"TONOS POLÍTICOS DETECTADOS\n"
         f"{tones_text}\n\n"
+        f"USUARIOS MÁS ACTIVOS\n"
+        f"{ranking_text}\n\n"
         f"INTERACCIONES Y REACCIONES\n"
         f"{reaction_text}\n\n"
         f"LECTURA GLOBAL\n"
@@ -1085,6 +1283,13 @@ def build_global_batch_report(db: Session, batch_id: int) -> BatchReport:
         "tener alta reacción positiva y, al mismo tiempo, contener focos críticos relevantes."
     )
 
+    sentiment_total = positive + negative + neutral
+    sentiment_percentages = {
+        "positive": round((positive / sentiment_total) * 100, 1) if sentiment_total else 0,
+        "negative": round((negative / sentiment_total) * 100, 1) if sentiment_total else 0,
+        "neutral": round((neutral / sentiment_total) * 100, 1) if sentiment_total else 0,
+    }
+
     report = BatchReport(
         batch_id=batch.id,
         title=f"Informe global - {batch.title}",
@@ -1096,10 +1301,18 @@ def build_global_batch_report(db: Session, batch_id: int) -> BatchReport:
             "total_posts": total_posts,
             "total_comments": total_comments,
             "sentiments": dict(sentiment_counter),
+            "sentiment_percentages": sentiment_percentages,
             "topics": dict(topic_counter),
+            "political_topics": dict(topic_counter),
+            "interaction_quality": {},
             "tones": dict(tone_counter),
             "platforms": dict(platform_counter),
             "reactions": dict(reaction_totals),
+            "risk_level": "bajo" if negative <= max(1, positive * 0.15) else "medio",
+            "commenter_ranking": commenter_ranking,
+            "commenter_ranking_analysis": commenter_ranking_analysis,
+            "publication_summaries": publication_summaries,
+            "strategic_conclusion": "El informe consolida la conversación de la lista seleccionada y permite priorizar publicaciones, temas y usuarios recurrentes para seguimiento político-comunicacional.",
             "sample_comments": relevant_comments[:50],
             "post_report_summaries": post_report_summaries[:20],
         },

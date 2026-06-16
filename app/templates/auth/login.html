@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ingresar | {{ admin_title or 'Radar Político Digital' }}</title>
+  <link rel="stylesheet" href="/static/admin/admin.css">
+</head>
+<body class="auth-body">
+  <main class="auth-shell">
+    <section class="auth-card">
+      <div class="auth-brand-row">
+        <div class="auth-brand-mark">RP</div>
+        <div>
+          <div class="auth-brand">{{ admin_title or 'Radar Político Digital' }}</div>
+          <div class="auth-subtitle">Medios, publicaciones e influencia</div>
+        </div>
+      </div>
+
+      <h1>Ingresar al sistema</h1>
+      <p class="muted">Acceso restringido para usuarios autorizados.</p>
+
+      {% if error %}<div class="alert error">{{ error }}</div>{% endif %}
+
+      <form method="post" action="/login" class="auth-form">
+        <input type="hidden" name="next_url" value="{{ next_url }}">
+        <label>Email
+          <input type="email" name="email" value="{{ email or '' }}" required autofocus autocomplete="email">
+        </label>
+        <label>Contraseña
+          <input type="password" name="password" required autocomplete="current-password">
+        </label>
+        <button type="submit" class="btn full-width">Ingresar</button>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

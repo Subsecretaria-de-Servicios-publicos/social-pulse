@@ -1,0 +1,208 @@
+{% extends "admin/base.html" %}
+{% block content %}
+<header class="page-head media-page-head">
+  <div>
+    <span class="eyebrow">Medio</span>
+    <h1>{{ outlet.name }}</h1>
+    <p>{{ outlet.locality or 'Sin localidad' }}</p>
+  </div>
+  <div class="media-actions-bar">
+    {% if current_user and current_user.can_operate %}
+      <a class="btn" href="/admin/media/{{ outlet.id }}/edit">Editar medio</a>
+      <form method="post" action="/admin/media/{{ outlet.id }}/delete" onsubmit="return confirm('¿Desactivar este medio? No se borran las mediciones históricas.');">
+        <button class="btn danger" type="submit">Eliminar</button>
+      </form>
+    {% endif %}
+    <a class="btn ghost" href="/admin/media">Volver</a>
+  </div>
+</header>
+
+<section class="grid-2">
+  <article class="card media-card">
+    <h2>Datos del medio</h2>
+    <p class="media-url"><strong>Web:</strong>
+      {% if outlet.website_url %}<a href="{{ outlet.website_url }}" target="_blank" rel="noopener">{{ outlet.website_url }}</a>{% else %}-{% endif %}
+    </p>
+    <p><strong>Estado:</strong> <span class="status-pill {% if not outlet.is_active %}inactive{% endif %}">{{ 'Activo' if outlet.is_active else 'Inactivo' }}</span></p>
+  </article>
+
+  <article class="card media-card">
+    <h2>Redes sociales</h2>
+    {% if outlet.social_accounts %}
+      <ul class="clean-list">
+        {% for account in outlet.social_accounts %}
+          <li><strong>{{ account.platform }}:</strong> <a href="{{ account.url }}" target="_blank" rel="noopener">{{ account.url }}</a></li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">Sin redes cargadas.</p>
+    {% endif %}
+  </article>
+</section>
+
+<section class="card media-card website-analysis-card">
+  <div class="section-head">
+    <div>
+      <h2>Análisis del sitio web</h2>
+      <p class="muted">El sitio web también se considera dentro de la presencia digital del medio. Este análisis revisa disponibilidad, HTTPS, velocidad, título, descripción, RSS y enlaces sociales detectados.</p>
+    </div>
+    {% if current_user and current_user.can_operate and outlet.website_url %}
+      <form method="post" action="/admin/media/{{ outlet.id }}/website/analyze">
+        <button class="btn" type="submit">Analizar sitio web</button>
+      </form>
+    {% endif %}
+  </div>
+
+  {% if not outlet.website_url %}
+    <p class="muted">Este medio no tiene sitio web cargado.</p>
+  {% elif latest_website_snapshot %}
+    <div class="website-score-grid">
+      <article class="website-score {% if latest_website_snapshot.is_online %}ok{% else %}bad{% endif %}">
+        <span>Estado</span>
+        <strong>{{ 'Online' if latest_website_snapshot.is_online else 'Con error' }}</strong>
+        <small>HTTP {{ latest_website_snapshot.http_status or '-' }}</small>
+      </article>
+      <article class="website-score">
+        <span>Respuesta</span>
+        <strong>{{ latest_website_snapshot.response_time_ms }} ms</strong>
+        <small>{{ latest_website_snapshot.content_type or '-' }}</small>
+      </article>
+      <article class="website-score {% if latest_website_snapshot.has_https %}ok{% else %}bad{% endif %}">
+        <span>HTTPS</span>
+        <strong>{{ 'Sí' if latest_website_snapshot.has_https else 'No' }}</strong>
+        <small>Seguridad básica</small>
+      </article>
+      <article class="website-score {% if latest_website_snapshot.has_rss %}ok{% else %}warn{% endif %}">
+        <span>RSS/Feed</span>
+        <strong>{{ 'Detectado' if latest_website_snapshot.has_rss else 'No detectado' }}</strong>
+        <small>Automatización futura</small>
+      </article>
+      <article class="website-score">
+        <span>Técnico</span>
+        <strong>{{ "%.0f"|format(latest_website_snapshot.technical_score) }}/100</strong>
+        <small>Salud del sitio</small>
+      </article>
+      <article class="website-score">
+        <span>Contenido</span>
+        <strong>{{ "%.0f"|format(latest_website_snapshot.content_score) }}/100</strong>
+        <small>SEO básico</small>
+      </article>
+    </div>
+
+    <div class="website-details-grid">
+      <div>
+        <h3>Título detectado</h3>
+        <p>{{ latest_website_snapshot.page_title or '-' }}</p>
+      </div>
+      <div>
+        <h3>Descripción</h3>
+        <p>{{ latest_website_snapshot.meta_description or '-' }}</p>
+      </div>
+      <div>
+        <h3>URL final</h3>
+        <p><a href="{{ latest_website_snapshot.final_url or outlet.website_url }}" target="_blank" rel="noopener">{{ latest_website_snapshot.final_url or outlet.website_url }}</a></p>
+      </div>
+      <div>
+        <h3>Último análisis</h3>
+        <p>{{ latest_website_snapshot.checked_at|local_datetime }}</p>
+      </div>
+    </div>
+
+    {% if latest_website_snapshot.social_links %}
+      <h3>Redes detectadas desde el sitio</h3>
+      <div class="detected-social-list">
+        {% for key, links in latest_website_snapshot.social_links.items() %}
+          <div><strong>{{ key|upper }}</strong>{% for link in links %}<br><a href="{{ link }}" target="_blank" rel="noopener">{{ link }}</a>{% endfor %}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    {% if latest_website_snapshot.notes %}
+      <p class="muted"><strong>Observación:</strong> {{ latest_website_snapshot.notes }}</p>
+    {% endif %}
+  {% else %}
+    <p class="muted">Todavía no se analizó el sitio web. Presioná “Analizar sitio web” para generar la primera medición técnica.</p>
+  {% endif %}
+</section>
+
+{% if current_user and current_user.can_operate %}
+<section class="card media-card">
+  <h2>Cargar métricas manuales</h2>
+  <p class="muted">Usá WEB para cargar audiencia/visitas estimadas, notas publicadas y visualizaciones del sitio cuando corresponda.</p>
+  <form method="post" action="/admin/media/{{ outlet.id }}/metrics" class="form-grid">
+    <label>Plataforma
+      <select name="platform" required>
+        <option value="FACEBOOK">Facebook</option>
+        <option value="INSTAGRAM">Instagram</option>
+        <option value="TIKTOK">TikTok</option>
+        <option value="WEB">Sitio web</option>
+      </select>
+    </label>
+    <label>Seguidores / Audiencia estimada<input type="number" min="0" name="followers_count" value="0"></label>
+    <label>Publicaciones / Notas recientes<input type="number" min="0" name="posts_count" value="0"></label>
+    <label>Me gusta / Reacciones<input type="number" min="0" name="likes_count" value="0"></label>
+    <label>Comentarios<input type="number" min="0" name="comments_count" value="0"></label>
+    <label>Compartidos<input type="number" min="0" name="shares_count" value="0"></label>
+    <label>Visualizaciones / Lecturas<input type="number" min="0" name="views_count" value="0"></label>
+    <div class="full"><button class="btn" type="submit">Guardar métrica y recalcular</button></div>
+  </form>
+</section>
+{% endif %}
+
+<section class="grid-2">
+  <article class="card media-card">
+    <h2>Últimas métricas</h2>
+    <div class="responsive-table">
+      <table class="table compact-table">
+        <thead><tr><th>Fecha</th><th>Fuente</th><th>Audiencia/Seguidores</th><th>Eng.</th></tr></thead>
+        <tbody>
+          {% for m in metrics %}
+            <tr>
+              <td>{{ m.collected_at|local_datetime }}</td>
+              <td><span class="badge">{{ m.platform }}</span></td>
+              <td>{{ m.followers_count }}</td>
+              <td>{{ "%.4f"|format(m.engagement_rate) }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="4" class="muted">Sin métricas cargadas.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </article>
+
+  <article class="card media-card">
+    <h2>Histórico de influencia</h2>
+    <div class="responsive-table">
+      <table class="table compact-table">
+        <thead><tr><th>Fecha</th><th>Total</th><th>Alcance</th><th>Eng.</th></tr></thead>
+        <tbody>
+          {% for s in scores %}
+            <tr>
+              <td>{{ s.calculated_at|local_datetime }}</td>
+              <td><strong>{{ "%.2f"|format(s.score_total) }}</strong></td>
+              <td>{{ "%.2f"|format(s.score_reach) }}</td>
+              <td>{{ "%.2f"|format(s.score_engagement) }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="4" class="muted">Sin ranking calculado.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </article>
+</section>
+
+<section class="card media-card">
+  <h2>Contactos asociados</h2>
+  {% if outlet.contacts %}
+    <ul class="clean-list">
+      {% for contact in outlet.contacts %}
+        <li><strong>{{ contact.full_name }}</strong>{% if contact.phone %} — {{ contact.phone }}{% endif %}</li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="muted">Sin contactos cargados.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -4,12 +4,12 @@
 <header class="page-head report-head">
   <div>
     <h1>{{ report.title }}</h1>
-    <p>Informe generado el {{ report.created_at }}</p>
+    <p>Informe generado el {{ report.created_at|local_datetime }}</p>
   </div>
 
   <div class="inline-actions">
-     <a class="btn" href="/admin/global-reports/{{ report.id }}/pdf">Descargar PDF</a>
-     <a class="btn secondary" href="/admin/posts">Volver</a>
+     <a class="btn" href="/admin/global-reports/{{ report.id }}/pdf{% if report_type == 'batch' %}?type=batch{% endif %}">Descargar PDF</a>
+     <a class="btn secondary" href="{% if report_type == 'batch' and report.batch_id %}/admin/manual-analysis/{{ report.batch_id }}{% else %}/admin/posts{% endif %}">Volver</a>
   </div>
 </header>
 
@@ -21,6 +21,9 @@
 {% set interaction_quality = raw.get('interaction_quality', {}) %}
 {% set tones = raw.get('tones', {}) %}
 {% set platforms = raw.get('platforms', {}) %}
+{% set commenter_ranking = raw.get('commenter_ranking', []) %}
+{% set publication_summaries = raw.get('publication_summaries', []) %}
+{% set commenter_ranking_analysis = raw.get('commenter_ranking_analysis') %}
 {% set strategic_conclusion = raw.get('strategic_conclusion') %}
 
 <section class="report-kpi-grid">
@@ -117,6 +120,90 @@
     </ul>
   {% else %}
     <p class="muted">Sin tonos detectados.</p>
+  {% endif %}
+</section>
+
+
+<section class="card report-card">
+  <h2>Publicaciones analizadas</h2>
+  <p>Detalle de las publicaciones que integran este informe global.</p>
+
+  {% if publication_summaries %}
+    <div class="table-responsive">
+      <table class="admin-table compact-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Plataforma</th>
+            <th>Publicación</th>
+            <th>Comentarios</th>
+            <th>Pos.</th>
+            <th>Neg.</th>
+            <th>Neu.</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in publication_summaries %}
+            <tr>
+              <td><strong>{{ item.get('post_id', '-') }}</strong></td>
+              <td>{{ item.get('platform', '-') }}</td>
+              <td>
+                <strong>{{ item.get('title', 'Sin texto') }}</strong>
+                {% if item.get('author') and item.get('author') != '-' %}
+                  <br><small>Autor: {{ item.get('author') }}</small>
+                {% endif %}
+                {% if item.get('published_at') and item.get('published_at') != '-' %}
+                  <br><small>Fecha: {{ item.get('published_at') }}</small>
+                {% endif %}
+                {% if item.get('url') and item.get('url') != '-' %}
+                  <br><a href="{{ item.get('url') }}" target="_blank" rel="noopener">Ver publicación</a>
+                {% endif %}
+              </td>
+              <td>{{ item.get('total_comments', 0) }}</td>
+              <td>{{ item.get('positive', 0) }}</td>
+              <td>{{ item.get('negative', 0) }}</td>
+              <td>{{ item.get('neutral', 0) }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted">No se registraron publicaciones analizadas.</p>
+  {% endif %}
+</section>
+
+<section class="card report-card">
+  <h2>Usuarios más activos</h2>
+  <p>{{ commenter_ranking_analysis or 'El ranking permite detectar actores digitales recurrentes y priorizar seguimiento.' }}</p>
+
+  {% if commenter_ranking %}
+    <div class="table-responsive">
+      <table class="admin-table compact-table">
+        <thead>
+          <tr>
+            <th>Usuario</th>
+            <th>Total</th>
+            <th>Pos.</th>
+            <th>Neg.</th>
+            <th>Neu.</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in commenter_ranking[:20] %}
+            <tr>
+              <td><strong>{{ item.get('name', 'Usuario no disponible') }}</strong></td>
+              <td>{{ item.get('total', 0) }}</td>
+              <td>{{ item.get('positive', 0) }}</td>
+              <td>{{ item.get('negative', 0) }}</td>
+              <td>{{ item.get('neutral', 0) }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted">Sin usuarios detectados.</p>
   {% endif %}
 </section>
 

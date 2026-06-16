@@ -1,0 +1,70 @@
+{% extends "admin/base.html" %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <span class="eyebrow">Importación de influencia</span>
+    <h1>Importar Excel de influencia de medios</h1>
+    <p>Subí la planilla con hoja <strong>Datos</strong> para crear una medición por período y calcular el ranking dentro del sistema.</p>
+  </div>
+  <div class="inline-actions page-actions">
+    <a class="btn secondary" href="/admin/media/measurements">Volver a mediciones</a>
+  </div>
+</header>
+
+<section class="card import-influence-card">
+  {% if error %}
+    <div class="alert danger"><strong>Error:</strong> {{ error }}</div>
+  {% endif %}
+
+  <form method="post" action="/admin/media/measurements/import-influence" enctype="multipart/form-data" class="form-grid influence-import-form">
+    <div class="form-section full-width">
+      <h2>Datos de la medición</h2>
+      <p class="muted">El sistema creará una medición nueva y cargará una fila por medio/plataforma: Facebook, Instagram, TikTok y Web cuando existan datos.</p>
+    </div>
+
+    <label>
+      Nombre de la medición
+      <input type="text" name="name" value="{{ old.name if old else 'Importación influencia medios Salta' }}" required>
+    </label>
+
+    <label>
+      Fecha desde
+      <input type="date" name="period_start" value="{{ old.period_start if old else '' }}" required>
+    </label>
+
+    <label>
+      Fecha hasta
+      <input type="date" name="period_end" value="{{ old.period_end if old else '' }}" required>
+    </label>
+
+    <label class="full-width">
+      Archivo Excel
+      <input type="file" name="excel_file" accept=".xlsx,.xlsm" required>
+      <small>Formato esperado: <strong>Analisis_Influencia_Medios_Salta_FINAL_v2.xlsx</strong> con hoja <strong>Datos</strong>.</small>
+    </label>
+
+    <div class="import-help full-width">
+      <h3>Columnas que se importan</h3>
+      <div class="help-grid">
+        <span>Medio</span>
+        <span>Localidad</span>
+        <span>Tipo</span>
+        <span>URL Web</span>
+        <span>Seguidores Facebook</span>
+        <span>Engagement Facebook</span>
+        <span>Seguidores Instagram</span>
+        <span>Engagement Instagram</span>
+        <span>Seguidores TikTok</span>
+        <span>Vistas promedio TikTok</span>
+        <span>Visitas/mes Web</span>
+        <span>Páginas por sesión</span>
+      </div>
+    </div>
+
+    <div class="form-actions full-width">
+      <button type="submit" class="btn">Importar y calcular ranking</button>
+      <a class="btn outline" href="/admin/media/measurements">Cancelar</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

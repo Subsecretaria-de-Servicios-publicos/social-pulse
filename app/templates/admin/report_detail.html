@@ -4,7 +4,7 @@
 <header class="page-head report-head">
   <div>
     <h1>{{ report.title }}</h1>
-    <p>Publicación #{{ report.post_id }} · Informe generado el {{ report.created_at }}</p>
+    <p>Publicación #{{ report.post_id }} · Informe generado el {{ report.created_at|local_datetime }}</p>
   </div>
 
   <div class="inline-actions">

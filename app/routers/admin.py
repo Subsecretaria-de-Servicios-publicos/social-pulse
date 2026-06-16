@@ -1,5 +1,6 @@
 import math
 from datetime import datetime, time
+from types import SimpleNamespace
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
@@ -9,9 +10,11 @@ from starlette.templating import Jinja2Templates
 
 from app.config import settings
 from app.db import get_db
+from app.deps import require_current_user, require_roles
 
 from app.models.analysis_result import CommentAnalysis
 from app.models.global_report import GlobalReport
+from app.models.manual_analysis import BatchReport
 from app.models.report import PostReport
 from app.models.social_comment import SocialComment
 from app.models.social_post import SocialPost
@@ -42,7 +45,7 @@ from app.services.political_dashboard_service import get_political_dashboard_dat
 from app.services.post_service import create_post, get_post
 
 
-router = APIRouter(prefix="/admin", tags=["admin"])
+router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_current_user)])
 templates = Jinja2Templates(directory="app/templates")
 
 
@@ -50,6 +53,7 @@ def ctx(request: Request, **kwargs):
     base = {
         "request": request,
         "admin_title": settings.admin_title,
+        "current_user": getattr(request.state, "current_user", None),
     }
     base.update(kwargs)
     return base
@@ -160,16 +164,20 @@ def posts_page(
         .all()
     )
 
-    global_reports_query = db.query(GlobalReport)
-
     report_q_clean = (report_q or "").strip()
     report_date_from_clean = (report_date_from or "").strip()
     report_date_to_clean = (report_date_to or "").strip()
+
+    global_reports_query = db.query(GlobalReport)
+    batch_reports_query = db.query(BatchReport)
 
     if report_q_clean:
         like_report_q = f"%{report_q_clean}%"
         global_reports_query = global_reports_query.filter(
             GlobalReport.title.ilike(like_report_q)
+        )
+        batch_reports_query = batch_reports_query.filter(
+            BatchReport.title.ilike(like_report_q)
         )
 
     if report_date_from_clean:
@@ -180,6 +188,9 @@ def posts_page(
             )
             global_reports_query = global_reports_query.filter(
                 GlobalReport.created_at >= report_start_dt
+            )
+            batch_reports_query = batch_reports_query.filter(
+                BatchReport.created_at >= report_start_dt
             )
         except ValueError:
             pass
@@ -193,23 +204,52 @@ def posts_page(
             global_reports_query = global_reports_query.filter(
                 GlobalReport.created_at <= report_end_dt
             )
+            batch_reports_query = batch_reports_query.filter(
+                BatchReport.created_at <= report_end_dt
+            )
         except ValueError:
             pass
 
-    total_global_reports = global_reports_query.count()
+    global_report_rows = [
+        SimpleNamespace(
+            id=item.id,
+            title=item.title,
+            created_at=item.created_at,
+            report_type="global",
+            type_label="General",
+            batch_id=None,
+        )
+        for item in global_reports_query.all()
+    ]
+
+    batch_report_rows = [
+        SimpleNamespace(
+            id=item.id,
+            title=item.title,
+            created_at=item.created_at,
+            report_type="batch",
+            type_label="Lista",
+            batch_id=item.batch_id,
+        )
+        for item in batch_reports_query.all()
+    ]
+
+    all_global_reports = sorted(
+        global_report_rows + batch_report_rows,
+        key=lambda item: (item.created_at or datetime.min, item.id),
+        reverse=True,
+    )
+
+    total_global_reports = len(all_global_reports)
     global_reports_pages = max(
         math.ceil(total_global_reports / reports_per_page),
         1,
     )
     reports_page = min(reports_page, global_reports_pages)
 
-    global_reports = (
-        global_reports_query
-        .order_by(GlobalReport.id.desc())
-        .offset((reports_page - 1) * reports_per_page)
-        .limit(reports_per_page)
-        .all()
-    )
+    start_index = (reports_page - 1) * reports_per_page
+    end_index = start_index + reports_per_page
+    global_reports = all_global_reports[start_index:end_index]
 
     posts_query_string = (
         f"platform={platform_clean}"
@@ -257,6 +297,7 @@ def create_post_action(
     post_text: str | None = Form(None),
     author_name: str | None = Form(None),
     db: Session = Depends(get_db),
+    _user=Depends(require_roles("ADMIN", "ANALISTA")),
 ):
     post = create_post(
         db,
@@ -330,6 +371,7 @@ def post_edit_page(
     post_id: int,
     request: Request,
     db: Session = Depends(get_db),
+    _user=Depends(require_roles("ADMIN", "ANALISTA")),
 ):
     post = db.get(SocialPost, post_id)
 
@@ -363,6 +405,7 @@ def post_update_action(
     dislike_count: int = Form(0),
     share_count: int = Form(0),
     db: Session = Depends(get_db),
+    _user=Depends(require_roles("ADMIN", "ANALISTA")),
 ):
     post = db.get(SocialPost, post_id)
 
@@ -408,6 +451,7 @@ def import_comments_action(
     post_id: int,
     json_text: str = Form(...),
     db: Session = Depends(get_db),
+    _user=Depends(require_roles("ADMIN", "ANALISTA")),
 ):
     import_comments_from_json_text(db, post_id, json_text)
 
@@ -421,6 +465,7 @@ def import_comments_action(
 def analyze_action(
     post_id: int,
     db: Session = Depends(get_db),
+    _user=Depends(require_roles("ADMIN", "ANALISTA")),
 ):
     analyze_post_comments(db, post_id)
 
@@ -434,6 +479,7 @@ def analyze_action(
 def report_action(
     post_id: int,
     db: Session = Depends(get_db),
+    _user=Depends(require_roles("ADMIN", "ANALISTA")),
 ):
     report = build_report(db, post_id)
 
@@ -497,6 +543,7 @@ def report_pdf_action(
 def post_report_delete_action(
     report_id: int,
     db: Session = Depends(get_db),
+    _user=Depends(require_roles("ADMIN", "ANALISTA")),
 ):
     report = db.get(PostReport, report_id)
 
@@ -521,6 +568,7 @@ def post_report_delete_action(
 @router.post("/posts/global-report")
 def posts_global_report_action(
     db: Session = Depends(get_db),
+    _user=Depends(require_roles("ADMIN", "ANALISTA")),
 ):
     report = build_all_posts_global_report(db)
 
@@ -535,8 +583,21 @@ def global_report_detail_page(
     report_id: int,
     request: Request,
     db: Session = Depends(get_db),
+    report_type_query: str | None = Query(None, alias="type"),
 ):
-    report = get_global_report(db, report_id)
+    report_type = "batch" if report_type_query == "batch" else "global"
+
+    if report_type == "batch":
+        report = db.get(BatchReport, report_id)
+    else:
+        report = get_global_report(db, report_id)
+
+    if not report and report_type != "batch":
+        report = db.get(BatchReport, report_id)
+        report_type = "batch"
+    elif not report and report_type == "batch":
+        report = get_global_report(db, report_id)
+        report_type = "global"
 
     if not report:
         raise HTTPException(status_code=404, detail="Informe global no encontrado.")
@@ -547,6 +608,7 @@ def global_report_detail_page(
         ctx(
             request,
             report=report,
+            report_type=report_type,
         ),
     )
 
@@ -555,14 +617,28 @@ def global_report_detail_page(
 def global_report_pdf_action(
     report_id: int,
     db: Session = Depends(get_db),
+    report_type_query: str | None = Query(None, alias="type"),
 ):
-    report = db.get(GlobalReport, report_id)
+    report_type = "batch" if report_type_query == "batch" else "global"
+
+    if report_type == "batch":
+        report = db.get(BatchReport, report_id)
+    else:
+        report = db.get(GlobalReport, report_id)
+
+    if not report and report_type != "batch":
+        report = db.get(BatchReport, report_id)
+        report_type = "batch"
+    elif not report and report_type == "batch":
+        report = db.get(GlobalReport, report_id)
+        report_type = "global"
 
     if not report:
         raise HTTPException(status_code=404, detail="Informe global no encontrado.")
 
     pdf_bytes = build_global_report_pdf(report)
-    filename = f"informe_global_social_pulse_{report.id}.pdf"
+    filename_prefix = "informe_lista_social_pulse" if report_type == "batch" else "informe_global_social_pulse"
+    filename = f"{filename_prefix}_{report.id}.pdf"
 
     return Response(
         content=pdf_bytes,
@@ -577,8 +653,15 @@ def global_report_pdf_action(
 def global_report_delete_action(
     report_id: int,
     db: Session = Depends(get_db),
+    _user=Depends(require_roles("ADMIN", "ANALISTA")),
+    report_type_query: str | None = Query(None, alias="type"),
 ):
-    report = db.get(GlobalReport, report_id)
+    report_type = "batch" if report_type_query == "batch" else "global"
+
+    if report_type == "batch":
+        report = db.get(BatchReport, report_id)
+    else:
+        report = db.get(GlobalReport, report_id)
 
     if not report:
         raise HTTPException(status_code=404, detail="Informe global no encontrado.")
@@ -618,6 +701,7 @@ def manual_analysis_create_action(
     title: str = Form(...),
     description: str = Form(""),
     db: Session = Depends(get_db),
+    _user=Depends(require_roles("ADMIN", "ANALISTA")),
 ):
     try:
         batch = create_batch(
@@ -677,6 +761,7 @@ def manual_analysis_add_post_action(
     dislike_count: int = Form(0),
     share_count: int = Form(0),
     db: Session = Depends(get_db),
+    _user=Depends(require_roles("ADMIN", "ANALISTA")),
 ):
     try:
         add_manual_post_to_batch(
@@ -709,6 +794,7 @@ def manual_analysis_add_post_action(
 def manual_analysis_process_action(
     batch_id: int,
     db: Session = Depends(get_db),
+    _user=Depends(require_roles("ADMIN", "ANALISTA")),
 ):
     try:
         process_batch(db, batch_id)
@@ -725,6 +811,7 @@ def manual_analysis_process_action(
 def manual_analysis_report_action(
     batch_id: int,
     db: Session = Depends(get_db),
+    _user=Depends(require_roles("ADMIN", "ANALISTA")),
 ):
     try:
         report = build_global_batch_report(db, batch_id)
@@ -732,7 +819,7 @@ def manual_analysis_report_action(
         raise HTTPException(status_code=400, detail=str(exc))
 
     return RedirectResponse(
-        url=f"/admin/global-reports/{report.id}",
+        url=f"/admin/global-reports/{report.id}?type=batch",
         status_code=303,
     )
 
@@ -764,6 +851,7 @@ def manual_analysis_update_action(
     title: str = Form(...),
     description: str = Form(""),
     db: Session = Depends(get_db),
+    _user=Depends(require_roles("ADMIN", "ANALISTA")),
 ):
     try:
         update_batch(
@@ -785,6 +873,7 @@ def manual_analysis_update_action(
 def manual_analysis_delete_action(
     batch_id: int,
     db: Session = Depends(get_db),
+    _user=Depends(require_roles("ADMIN", "ANALISTA")),
 ):
     try:
         delete_batch(db, batch_id)

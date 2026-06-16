@@ -1,0 +1,152 @@
+{% extends "admin/base.html" %}
+{% block content %}
+<header class="page-head media-page-head">
+  <div>
+    <span class="eyebrow">Carga de datos</span>
+    <h1>{{ run.name }}</h1>
+    <p>{{ run.period_start.strftime('%d/%m/%Y') }} al {{ run.period_end.strftime('%d/%m/%Y') }} · Localidad: {{ run.locality_filter or 'Todas' }}</p>
+  </div>
+  <div class="inline-actions page-actions">
+    <a class="btn secondary" href="/admin/media/measurements">Mediciones</a>
+    <a class="btn secondary" href="/admin/media/measurements/{{ run.id }}/ranking">Ver ranking</a>
+  </div>
+</header>
+
+<section class="kpi-grid media-kpi-grid">
+  <article class="kpi"><span>Total filas</span><strong>{{ progress.total }}</strong></article>
+  <article class="kpi"><span>Completas</span><strong>{{ progress.completed }}</strong></article>
+  <article class="kpi"><span>Pendientes</span><strong>{{ progress.pending }}</strong></article>
+  <article class="kpi"><span>Avance</span><strong>{{ progress.percent }}%</strong></article>
+</section>
+
+{% if error %}
+  <section class="card alert-card"><strong>Error:</strong> {{ error }}</section>
+{% endif %}
+
+<section class="card filter-card media-card">
+  <div class="section-head">
+    <div>
+      <h2>Filtrar carga</h2>
+      <p class="muted">Usá filtros para cargar por tandas: por red, pendientes o medio.</p>
+    </div>
+    <span class="badge status-{{ run.status|lower }}">{{ run.status }}</span>
+  </div>
+
+  <form method="get" action="/admin/media/measurements/{{ run.id }}" class="form-grid filters-form media-filters-form">
+    <label>Buscar medio/localidad
+      <input type="text" name="q" value="{{ q }}" placeholder="Ej: Tribuno, Capital">
+    </label>
+    <label>Plataforma
+      <select name="platform">
+        <option value="">Todas</option>
+        {% for p in platforms %}<option value="{{ p }}" {% if platform == p %}selected{% endif %}>{{ p }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Estado de carga
+      <select name="completed">
+        <option value="" {% if not completed %}selected{% endif %}>Todos</option>
+        <option value="no" {% if completed == 'no' %}selected{% endif %}>Pendientes</option>
+        <option value="yes" {% if completed == 'yes' %}selected{% endif %}>Completos</option>
+      </select>
+    </label>
+    <div class="full inline-actions">
+      <button class="btn" type="submit">Filtrar</button>
+      <a class="btn secondary" href="/admin/media/measurements/{{ run.id }}">Limpiar</a>
+    </div>
+  </form>
+</section>
+
+<section class="card measurement-card media-card measurement-modern-card">
+  <form method="post" action="/admin/media/measurements/{{ run.id }}/entries">
+    <div class="section-head sticky-actions media-table-head">
+      <div>
+        <h2>Grilla de carga</h2>
+        <p class="muted">Completá los datos del período. Las publicaciones destacadas son opcionales, pero ayudan a explicar el ranking.</p>
+      </div>
+      {% if current_user and current_user.can_operate and run.status != 'FINALIZED' %}
+        <div class="inline-actions save-actions">
+          <button class="btn secondary" type="submit" name="action" value="save">Guardar cambios</button>
+          <button class="btn" type="submit" name="action" value="save_ranking">Guardar y ver ranking</button>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="entry-list-help">
+      <span>Cada tarjeta corresponde a un medio y una fuente: Facebook, Instagram, TikTok o WEB. Podés filtrar arriba para cargar por tandas.</span>
+    </div>
+
+    <div class="measurement-entry-list">
+      {% for entry in entries %}
+        <article class="measurement-entry-card {% if entry.is_completed %}entry-complete{% else %}entry-pending{% endif %}">
+          <div class="entry-main">
+            <div class="entry-title-block">
+              <strong class="entry-media-name">{{ entry.media_outlet.name }}</strong>
+              <span class="entry-locality">{{ entry.media_outlet.locality or '-' }}</span>
+            </div>
+            <div class="entry-badges">
+              <span class="badge platform-badge {% if entry.platform == 'WEB' %}web-badge{% endif %}">{{ 'SITIO WEB' if entry.platform == 'WEB' else entry.platform }}</span>
+              {% if entry.is_completed %}
+                <span class="badge ok-badge">Completo</span>
+              {% else %}
+                <span class="badge pending-badge">Pendiente</span>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="entry-fields-grid">
+            <label>{% if entry.platform == 'WEB' %}Audiencia/visitas{% else %}Seguidores{% endif %}
+              <input type="number" min="0" name="entry_{{ entry.id }}_followers_count" value="{{ entry.followers_count }}" {% if run.status == 'FINALIZED' %}disabled{% endif %}>
+            </label>
+            <label>{% if entry.platform == 'WEB' %}Notas/artículos{% else %}Publicaciones{% endif %}
+              <input type="number" min="0" name="entry_{{ entry.id }}_posts_count" value="{{ entry.posts_count }}" {% if run.status == 'FINALIZED' %}disabled{% endif %}>
+            </label>
+            <label>{% if entry.platform == 'WEB' %}Interacciones{% else %}Reacciones{% endif %}
+              <input type="number" min="0" name="entry_{{ entry.id }}_reactions_count" value="{{ entry.reactions_count }}" {% if run.status == 'FINALIZED' %}disabled{% endif %}>
+            </label>
+            <label>Comentarios
+              <input type="number" min="0" name="entry_{{ entry.id }}_comments_count" value="{{ entry.comments_count }}" {% if run.status == 'FINALIZED' %}disabled{% endif %}>
+            </label>
+            <label>Compartidos
+              <input type="number" min="0" name="entry_{{ entry.id }}_shares_count" value="{{ entry.shares_count }}" {% if run.status == 'FINALIZED' %}disabled{% endif %}>
+            </label>
+            <label>{% if entry.platform == 'WEB' %}Lecturas/visitas{% else %}Visualizaciones{% endif %}
+              <input type="number" min="0" name="entry_{{ entry.id }}_views_count" value="{{ entry.views_count }}" {% if run.status == 'FINALIZED' %}disabled{% endif %}>
+            </label>
+          </div>
+
+          <div class="entry-summary-grid">
+            <div class="summary-pill">
+              <span>Engagement</span>
+              <strong>{{ "%.4f"|format(entry.engagement_rate) }}</strong>
+            </div>
+            <div class="summary-pill score-pill">
+              <span>Score</span>
+              <strong>{{ "%.2f"|format(entry.influence_score) }}</strong>
+            </div>
+            <a class="btn posts-btn-modern" href="/admin/media/measurements/{{ run.id }}/entries/{{ entry.id }}/posts">
+              {% if entry.platform == 'WEB' %}Ver notas/links{% else %}Ver publicaciones{% endif %}
+              {% if entry.highlighted_posts %}<strong>{{ entry.highlighted_posts|length }}</strong>{% endif %}
+            </a>
+          </div>
+
+          <label class="entry-notes-label">Notas
+            <input type="text" name="entry_{{ entry.id }}_notes" value="{{ entry.notes or '' }}" placeholder="Observación del período" {% if run.status == 'FINALIZED' %}disabled{% endif %}>
+          </label>
+        </article>
+      {% else %}
+        <div class="empty-state muted">No hay filas para cargar con esos filtros.</div>
+      {% endfor %}
+    </div>
+  </form>
+</section>
+
+{% if current_user and current_user.can_operate and run.status != 'FINALIZED' %}
+<section class="card danger-zone-soft media-card">
+  <h2>Finalizar medición</h2>
+  <p class="muted">Al finalizar, se recalcula el ranking y se bloquea la edición de esta medición.</p>
+  <form method="post" action="/admin/media/measurements/{{ run.id }}/finalize">
+    <button class="btn secondary" type="submit">Finalizar medición</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

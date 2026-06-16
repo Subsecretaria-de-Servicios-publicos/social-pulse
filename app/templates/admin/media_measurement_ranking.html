@@ -1,0 +1,96 @@
+{% extends "admin/base.html" %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <span class="eyebrow">Ranking por período</span>
+    <h1>{{ run.name }}</h1>
+    <p>{{ run.period_start.strftime('%d/%m/%Y') }} al {{ run.period_end.strftime('%d/%m/%Y') }} · Avance {{ progress.completed }}/{{ progress.total }}</p>
+  </div>
+  <div class="inline-actions report-actions">
+    <a class="btn" href="/admin/media/measurements/{{ run.id }}/report.pdf?show={{ show }}">PDF general + plataformas</a>
+    <a class="btn secondary" href="/admin/media/measurements/{{ run.id }}/report-platform/FACEBOOK.pdf?show={{ show }}">PDF Facebook</a>
+    <a class="btn secondary" href="/admin/media/measurements/{{ run.id }}/report-platform/INSTAGRAM.pdf?show={{ show }}">PDF Instagram</a>
+    <a class="btn secondary" href="/admin/media/measurements/{{ run.id }}/report-platform/TIKTOK.pdf?show={{ show }}">PDF TikTok</a>
+    <a class="btn secondary" href="/admin/media/measurements/{{ run.id }}/report-platform/WEB.pdf?show={{ show }}">PDF Web</a>
+    {% if current_user and current_user.can_operate and run.status != 'FINALIZED' %}
+      <form method="post" action="/admin/media/measurements/{{ run.id }}/recalculate" class="inline-form">
+        <button class="btn" type="submit">Recalcular</button>
+      </form>
+    {% endif %}
+    <a class="btn secondary" href="/admin/media/measurements/{{ run.id }}">Volver a carga</a>
+  </div>
+</header>
+
+<section class="card">
+  <h2>Fórmula para período</h2>
+  <p class="muted">25% alcance base, 25% interacciones del período, 20% engagement relativo, 15% actividad/publicaciones/notas web, 10% conversación/comentarios y 5% viralidad/compartidos o visualizaciones.</p>
+</section>
+
+<section class="card">
+  <div class="section-head">
+    <div>
+      <h2>Filtro de ranking</h2>
+      <p class="muted">Por defecto se ocultan medios sin datos para evitar ranking lleno de ceros.</p>
+    </div>
+  </div>
+  <form method="get" action="/admin/media/measurements/{{ run.id }}/ranking" class="inline-actions ranking-filter">
+    <select name="show">
+      <option value="with_data" {% if show == 'with_data' %}selected{% endif %}>Solo medios con datos</option>
+      <option value="all" {% if show == 'all' %}selected{% endif %}>Mostrar todos</option>
+      <option value="pending" {% if show == 'pending' %}selected{% endif %}>Solo sin datos</option>
+    </select>
+    <button class="btn" type="submit">Aplicar</button>
+  </form>
+</section>
+
+<section class="card">
+  <div class="responsive-table">
+    <table class="table compact-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Medio</th>
+          <th>Fuentes</th>
+          <th>Estado</th>
+          <th>Score</th>
+          <th>Audiencia/Seg.</th>
+          <th>Public.</th>
+          <th>Interacciones</th>
+          <th>Comentarios</th>
+          <th>Compartidos</th>
+          <th>Views</th>
+          <th>Eng.</th>
+          <th>Links</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in ranking %}
+          <tr class="{% if not row.has_data %}row-muted{% endif %}">
+            <td>{{ loop.index }}</td>
+            <td><strong>{{ row.outlet.name }}</strong><br><small class="muted">{{ row.outlet.locality or '-' }}</small></td>
+            <td>{% for p in row.platforms %}<span class="badge {% if p == 'WEB' %}web-badge{% endif %}">{{ 'WEB' if p == 'WEB' else p }}</span>{% endfor %}</td>
+            <td>
+              {% if row.has_data %}
+                <span class="badge status-complete">Con datos</span>
+              {% else %}
+                <span class="badge status-pending">Sin datos cargados</span>
+              {% endif %}
+            </td>
+            <td><strong>{{ "%.2f"|format(row.score_total) }}</strong></td>
+            <td>{{ row.followers }}</td>
+            <td>{{ row.posts }}</td>
+            <td>{{ row.interactions }}</td>
+            <td>{{ row.comments }}</td>
+            <td>{{ row.shares }}</td>
+            <td>{{ row.views }}</td>
+            <td>{{ "%.4f"|format(row.engagement_rate) }}</td>
+            <td>{{ row.highlighted_posts }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="13" class="muted">No hay datos para el filtro seleccionado.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

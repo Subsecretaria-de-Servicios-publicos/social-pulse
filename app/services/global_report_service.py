@@ -1,4 +1,4 @@
-from collections import Counter
+from collections import Counter, defaultdict
 
 from sqlalchemy.orm import Session
 
@@ -6,6 +6,7 @@ from app.models.analysis_result import CommentAnalysis
 from app.models.global_report import GlobalReport
 from app.models.social_comment import SocialComment
 from app.models.social_post import SocialPost
+from app.utils.datetime import format_app_datetime
 
 
 def _pct(value: int, total: int) -> float:
@@ -36,6 +37,111 @@ def _join_examples(items: list[dict], limit: int = 8) -> str:
         )
 
     return "\n".join(rows)
+
+
+def _display_user_name(comment: SocialComment) -> str:
+    """Devuelve el mejor nombre disponible del usuario que comentó."""
+    user = getattr(comment, "user", None)
+
+    if user:
+        for value in [
+            getattr(user, "username", None),
+            getattr(user, "display_name", None),
+            getattr(user, "external_user_id", None),
+        ]:
+            value = (value or "").strip()
+            if value:
+                return value
+
+    raw_data = getattr(comment, "raw_data", None) or {}
+    for key in ["username", "user_name", "author", "author_name", "from_name", "name"]:
+        value = str(raw_data.get(key) or "").strip()
+        if value:
+            return value
+
+    return "Usuario no disponible"
+
+
+def _build_commenter_ranking(ranking_data: dict[str, dict], limit: int = 20) -> list[dict]:
+    rows = sorted(
+        ranking_data.values(),
+        key=lambda item: (item.get("total", 0), item.get("positive", 0), item.get("negative", 0)),
+        reverse=True,
+    )
+
+    result = []
+    for index, item in enumerate(rows[:limit], start=1):
+        total = int(item.get("total") or 0)
+        positive = int(item.get("positive") or 0)
+        negative = int(item.get("negative") or 0)
+        neutral = int(item.get("neutral") or 0)
+
+        if negative > 0 and negative >= positive:
+            dominant_profile = "crítico / demandante"
+        elif positive > 0 and positive >= negative:
+            dominant_profile = "apoyo / validación"
+        elif neutral >= positive and neutral >= negative:
+            dominant_profile = "neutral / interacción liviana"
+        else:
+            dominant_profile = "mixto"
+
+        result.append(
+            {
+                "rank": index,
+                "name": item.get("name") or "Usuario no disponible",
+                "platform": item.get("platform") or "-",
+                "total": total,
+                "positive": positive,
+                "negative": negative,
+                "neutral": neutral,
+                "dominant_profile": dominant_profile,
+            }
+        )
+
+    return result
+
+
+def _format_commenter_ranking(ranking: list[dict], limit: int = 15) -> str:
+    if not ranking:
+        return "No se detectaron usuarios con comentarios asociados."
+
+    rows = []
+    for item in ranking[:limit]:
+        rows.append(
+            "- "
+            f"#{item.get('rank')} · {item.get('name')} "
+            f"({item.get('platform', '-')}) — "
+            f"{item.get('total', 0)} comentarios: "
+            f"{item.get('positive', 0)} positivos, "
+            f"{item.get('negative', 0)} negativos, "
+            f"{item.get('neutral', 0)} neutrales. "
+            f"Perfil dominante: {item.get('dominant_profile', 'mixto')}."
+        )
+
+    return "\n".join(rows)
+
+
+
+def _format_dt(value) -> str:
+    if not value:
+        return "-"
+    try:
+        return format_app_datetime(value, "%Y-%m-%d %H:%M")
+    except Exception:
+        return str(value)
+
+
+def _post_display_title(post: SocialPost, limit: int = 180) -> str:
+    raw = post.raw_data or {}
+    value = (
+        raw.get("publication_title")
+        or raw.get("title")
+        or raw.get("post_title")
+        or post.post_text
+        or post.url
+        or f"Publicación #{post.id}"
+    )
+    return _short(str(value), limit)
 
 
 def _classify_actor(
@@ -192,6 +298,16 @@ def build_all_posts_global_report(db: Session) -> GlobalReport:
     tone_counter = Counter()
     reaction_counter = Counter()
     actor_counter = Counter()
+    commenter_ranking_data = defaultdict(
+        lambda: {
+            "name": "Usuario no disponible",
+            "platform": "-",
+            "total": 0,
+            "positive": 0,
+            "negative": 0,
+            "neutral": 0,
+        }
+    )
 
     critical_claims = []
     support_claims = []
@@ -249,10 +365,16 @@ def build_all_posts_global_report(db: Session) -> GlobalReport:
             post_sentiments[sentiment] += 1
             post_topics[topic] += 1
 
-            user_name = "Usuario no disponible"
-
-            if comment.user and comment.user.display_name:
-                user_name = comment.user.display_name
+            user_name = _display_user_name(comment)
+            user_key = f"{platform}|{user_name}"
+            commenter_data = commenter_ranking_data[user_key]
+            commenter_data["name"] = user_name
+            commenter_data["platform"] = platform
+            commenter_data["total"] += 1
+            if sentiment in ["positive", "negative", "neutral"]:
+                commenter_data[sentiment] += 1
+            else:
+                commenter_data["neutral"] += 1
 
             text = _short(comment.comment_text, 520)
 
@@ -370,8 +492,14 @@ def build_all_posts_global_report(db: Session) -> GlobalReport:
             {
                 "post_id": post.id,
                 "platform": platform,
-                "title": post.post_text or f"Publicación #{post.id}",
+                "author": post.author_name or post.author_handle or "-",
+                "published_at": _format_dt(post.published_at),
+                "url": post.url or "-",
+                "title": _post_display_title(post, limit=220),
                 "total_comments": post_total_comments,
+                "positive": post_sentiments.get("positive", 0),
+                "negative": post_sentiments.get("negative", 0),
+                "neutral": post_sentiments.get("neutral", 0),
                 "sentiments": dict(post_sentiments),
                 "topics": dict(post_topics),
                 "main_topic": post_topics.most_common(1)[0][0] if post_topics else "general",
@@ -495,6 +623,17 @@ def build_all_posts_global_report(db: Session) -> GlobalReport:
     agenda_block = _join_examples(agenda_alerts, limit=8)
     territorial_block = _join_examples(territorial_mentions, limit=8)
     institutional_block = _join_examples(institutional_demands, limit=8)
+    commenter_ranking = _build_commenter_ranking(commenter_ranking_data, limit=30)
+    commenter_ranking_block = _format_commenter_ranking(commenter_ranking, limit=15)
+    publications_block = "\n".join(
+        [
+            f"- Publicación #{item.get('post_id')} · {item.get('platform', '-')} · "
+            f"{item.get('total_comments', 0)} comentarios · "
+            f"Tema principal: {item.get('main_topic', 'general')} · "
+            f"{item.get('title', 'Sin texto')}"
+            for item in publication_summaries[:30]
+        ]
+    ) or "No se detectaron publicaciones analizadas."
 
     executive_summary = (
         f"Se analizaron {total_posts} publicaciones y {total_comments} comentarios. "
@@ -523,6 +662,14 @@ def build_all_posts_global_report(db: Session) -> GlobalReport:
         f"concretas que buscan respuesta institucional. Los críticos duros u opositores discursivos "
         f"introducen marcos de confrontación más severos, asociados a corrupción, abandono, ley de lemas "
         f"o acusaciones personales."
+    )
+
+    commenter_ranking_analysis = (
+        "La sección Usuarios más activos permite detectar cuentas con participación recurrente. "
+        "No debe interpretarse automáticamente como influencia política, pero sí como señal de actividad "
+        "conversacional: apoyos orgánicos, militancia digital, vecinos demandantes, críticos recurrentes "
+        "o cuentas de baja calidad. Para priorizar seguimiento, conviene cruzar volumen de comentarios con "
+        "sentimiento, tono político y tipo de demanda."
     )
 
     conflict_axis = (
@@ -591,38 +738,42 @@ def build_all_posts_global_report(db: Session) -> GlobalReport:
         "2. MAPA DE ACTORES DIGITALES\n"
         f"{actor_map}\n\n"
 
-        "3. EJES DE CONFLICTO Y TEMAS SENSIBLES\n"
+        "3. USUARIOS MÁS ACTIVOS\n"
+        f"{commenter_ranking_analysis}\n\n"
+        f"{commenter_ranking_block}\n\n"
+
+        "5. EJES DE CONFLICTO Y TEMAS SENSIBLES\n"
         f"{conflict_axis}\n\n"
 
-        "3.1 CALIDAD DE INTERACCIÓN\n"
+        "5.1 CALIDAD DE INTERACCIÓN\n"
         f"Además de los temas políticos, el sistema detectó la siguiente calidad de interacción: {interaction_quality_text}. "
         f"Estos elementos ayudan a medir ruido, menciones simples, comentarios generales o participación liviana, "
         f"pero no deben interpretarse como agenda política sustantiva.\n\n"
 
-        "4. RIESGO POLÍTICO-COMUNICACIONAL\n"
+        "6. RIESGO POLÍTICO-COMUNICACIONAL\n"
         f"{risk_analysis}\n\n"
 
-        "5. OPORTUNIDADES DE POSICIONAMIENTO\n"
+        "7. OPORTUNIDADES DE POSICIONAMIENTO\n"
         f"{opportunity_analysis}\n\n"
 
-        "6. ALERTAS DE AGENDA\n"
+        "8. ALERTAS DE AGENDA\n"
         f"{agenda_analysis}\n\n"
         f"{agenda_block}\n\n"
 
-        "7. DEMANDAS CIUDADANAS DETECTADAS\n"
+        "9. DEMANDAS CIUDADANAS DETECTADAS\n"
         f"{demand_block}\n\n"
 
-        "8. LECTURA TERRITORIAL\n"
+        "10. LECTURA TERRITORIAL\n"
         f"{territorial_analysis}\n\n"
         f"{territorial_block}\n\n"
 
-        "9. APOYOS POLÍTICOS / VALIDACIÓN DE GESTIÓN\n"
+        "11. APOYOS POLÍTICOS / VALIDACIÓN DE GESTIÓN\n"
         f"{support_block}\n\n"
 
-        "10. CRÍTICAS RELEVANTES\n"
+        "12. CRÍTICAS RELEVANTES\n"
         f"{critical_block}\n\n"
 
-        "11. LECTURA OPERATIVA\n"
+        "13. LECTURA OPERATIVA\n"
         f"{action_reading}"
     )
 
@@ -666,6 +817,8 @@ def build_all_posts_global_report(db: Session) -> GlobalReport:
             "intensity": intensity,
             "diagnosis": diagnosis,
             "actor_map": actor_map,
+            "commenter_ranking_analysis": commenter_ranking_analysis,
+            "commenter_ranking": commenter_ranking,
             "conflict_axis": conflict_axis,
             "risk_analysis": risk_analysis,
             "opportunity_analysis": opportunity_analysis,

@@ -1,9 +1,11 @@
 from collections import Counter
+from types import SimpleNamespace
 
 from sqlalchemy.orm import Session
 
 from app.models.analysis_result import CommentAnalysis
 from app.models.global_report import GlobalReport
+from app.models.manual_analysis import BatchReport
 from app.models.social_comment import SocialComment
 from app.models.social_post import SocialPost
 
@@ -204,12 +206,43 @@ def get_political_dashboard_data(db: Session) -> dict:
         .all()
     )
 
-    latest_global_reports = (
-        db.query(GlobalReport)
-        .order_by(GlobalReport.id.desc())
-        .limit(5)
-        .all()
-    )
+    latest_global_reports_raw = [
+        SimpleNamespace(
+            id=report.id,
+            title=report.title,
+            created_at=report.created_at,
+            report_type="global",
+            batch_id=None,
+        )
+        for report in (
+            db.query(GlobalReport)
+            .order_by(GlobalReport.created_at.desc(), GlobalReport.id.desc())
+            .limit(5)
+            .all()
+        )
+    ]
+
+    latest_batch_reports_raw = [
+        SimpleNamespace(
+            id=report.id,
+            title=report.title,
+            created_at=report.created_at,
+            report_type="batch",
+            batch_id=report.batch_id,
+        )
+        for report in (
+            db.query(BatchReport)
+            .order_by(BatchReport.created_at.desc(), BatchReport.id.desc())
+            .limit(5)
+            .all()
+        )
+    ]
+
+    latest_global_reports = sorted(
+        latest_global_reports_raw + latest_batch_reports_raw,
+        key=lambda item: (item.created_at, item.id),
+        reverse=True,
+    )[:5]
 
     return {
         "total_posts": total_posts,

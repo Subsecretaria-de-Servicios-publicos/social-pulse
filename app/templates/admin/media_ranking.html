@@ -1,0 +1,63 @@
+{% extends "admin/base.html" %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <span class="eyebrow">Ranking</span>
+    <h1>Ranking de influencia digital</h1>
+    <p>Índice calculado por alcance, engagement, actividad, multiplataforma, crecimiento y peso territorial.</p>
+  </div>
+  <div class="inline-actions">
+    {% if current_user and current_user.can_operate %}
+      <form method="post" action="/admin/media/ranking/recalculate" class="inline-form">
+        <button class="btn" type="submit">Recalcular</button>
+      </form>
+    {% endif %}
+    <a class="btn secondary" href="/admin/media">Volver</a>
+  </div>
+</header>
+
+<section class="card">
+  <h2>Fórmula del índice</h2>
+  <p class="muted">
+    35% alcance total, 25% engagement, 15% actividad, 10% presencia multiplataforma,
+    10% crecimiento histórico y 5% peso territorial.
+  </p>
+</section>
+
+<section class="card">
+  <div class="responsive-table">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Medio</th>
+          <th>Total</th>
+          <th>Alcance</th>
+          <th>Engagement</th>
+          <th>Actividad</th>
+          <th>Multiplataforma</th>
+          <th>Territorio</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for score in ranking %}
+          <tr>
+            <td>{{ loop.index }}</td>
+            <td><strong>{{ score.media_outlet.name }}</strong><br><small class="muted">{{ score.media_outlet.locality or '-' }}</small></td>
+            <td><strong>{{ "%.2f"|format(score.score_total) }}</strong></td>
+            <td>{{ "%.2f"|format(score.score_reach) }}</td>
+            <td>{{ "%.2f"|format(score.score_engagement) }}</td>
+            <td>{{ "%.2f"|format(score.score_activity) }}</td>
+            <td>{{ "%.2f"|format(score.score_multiplatform) }}</td>
+            <td>{{ "%.2f"|format(score.score_territorial) }}</td>
+            <td><a class="link" href="/admin/media/{{ score.media_outlet_id }}">Detalle</a></td>
+          </tr>
+        {% else %}
+          <tr><td colspan="9" class="muted">Todavía no hay ranking. Cargá métricas y presioná Recalcular.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

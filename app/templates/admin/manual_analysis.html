@@ -3,76 +3,96 @@
 {% block content %}
 <header class="page-head">
   <div>
+    <span class="eyebrow">Análisis manual</span>
     <h1>Análisis manual asistido</h1>
-    <p>Cargá publicaciones, comentarios y reacciones manuales para procesarlas con IA.</p>
+    <p>Cargá publicaciones, comentarios y reacciones manuales para procesarlas y generar informes.</p>
   </div>
 </header>
 
 <section class="card">
-  <h2>Nueva lista de análisis</h2>
+  <div class="section-title-row">
+    <div>
+      <h2>Nueva lista de análisis</h2>
+      <p class="muted mb-0">Creá una lista para agrupar publicaciones de una campaña, tema o período.</p>
+    </div>
+  </div>
 
-  <form method="post" action="/admin/manual-analysis">
-    <label>Título de la lista</label>
-    <input
-      type="text"
-      name="title"
-      required
-      placeholder="Ej: Seguimiento campaña capital - Mayo"
-    >
+  <form method="post" action="/admin/manual-analysis" class="stack-form">
+    <label>Título de la lista
+      <input
+        type="text"
+        name="title"
+        required
+        placeholder="Ej: Seguimiento campaña capital - Mayo"
+      >
+    </label>
 
-    <label>Descripción</label>
-    <textarea
-      name="description"
-      rows="3"
-      placeholder="Detalle opcional de la lista."
-    ></textarea>
+    <label>Descripción
+      <textarea
+        name="description"
+        rows="3"
+        placeholder="Detalle opcional de la lista."
+      ></textarea>
+    </label>
 
-    <button class="btn" type="submit">Crear lista</button>
+    <div class="form-footer-actions">
+      <button class="btn" type="submit">Crear lista</button>
+    </div>
   </form>
 </section>
 
 <section class="card">
-  <h2>Listas cargadas</h2>
+  <div class="section-head compact-head">
+    <div>
+      <h2>Listas cargadas</h2>
+      <p class="muted mb-0">Gestioná las listas creadas y continuá la carga de publicaciones.</p>
+    </div>
+  </div>
 
-  <table class="table">
-    <thead>
-      <tr>
-        <th>ID</th>
-        <th>Título</th>
-        <th>Estado</th>
-        <th>Fecha</th>
-        <th>Acciones</th>
-      </tr>
-    </thead>
+  <div class="responsive-table admin-table-wrap">
+    <table class="table admin-table">
+      <thead>
+        <tr>
+          <th class="col-id">ID</th>
+          <th>Título</th>
+          <th>Estado</th>
+          <th>Fecha</th>
+          <th class="col-actions">Acciones</th>
+        </tr>
+      </thead>
 
-    <tbody>
-      {% for batch in batches %}
-      <tr>
-        <td>{{ batch.id }}</td>
-        <td>{{ batch.title }}</td>
-        <td><span class="badge">{{ batch.status }}</span></td>
-        <td>{{ batch.created_at }}</td>
-        <td>
-          <div class="table-actions">
-            <a class="link" href="/admin/manual-analysis/{{ batch.id }}">Abrir</a>
-            <a class="link" href="/admin/manual-analysis/{{ batch.id }}/edit">Editar</a>
-
-            <form
-              method="post"
-              action="/admin/manual-analysis/{{ batch.id }}/delete"
-              onsubmit="return confirm('¿Seguro que querés eliminar esta lista?');"
-            >
-              <button class="link-button danger-text" type="submit">Eliminar</button>
-            </form>
-          </div>
-        </td>
-      </tr>
-      {% else %}
-      <tr>
-        <td colspan="5" class="muted">Todavía no hay listas.</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+      <tbody>
+        {% for batch in batches %}
+        <tr>
+          <td class="text-muted">#{{ batch.id }}</td>
+          <td>
+            <strong>{{ batch.title }}</strong>
+            {% if batch.description %}<br><span class="muted small-text">{{ batch.description }}</span>{% endif %}
+          </td>
+          <td><span class="badge status-{{ (batch.status or 'draft')|lower }}">{{ batch.status }}</span></td>
+          <td class="text-muted nowrap">{{ batch.created_at|local_datetime }}</td>
+          <td>
+            <div class="table-actions action-buttons">
+              <a class="btn btn-sm btn-soft" href="/admin/manual-analysis/{{ batch.id }}">Abrir</a>
+              <a class="btn btn-sm btn-ghost" href="/admin/manual-analysis/{{ batch.id }}/edit">Editar</a>
+              <form
+                method="post"
+                action="/admin/manual-analysis/{{ batch.id }}/delete"
+                class="inline-delete-form"
+                onsubmit="return confirm('¿Seguro que querés eliminar esta lista?');"
+              >
+                <button class="btn btn-sm btn-danger-outline" type="submit">Eliminar</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="5" class="muted empty-cell">Todavía no hay listas.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </section>
 {% endblock %}

@@ -1,0 +1,95 @@
+{% extends "admin/base.html" %}
+{% block content %}
+<header class="page-head measurements-head">
+  <div>
+    <span class="eyebrow">Mediciones por período</span>
+    <h1>Mediciones de medios</h1>
+    <p>Cargá datos de los últimos 2, 3 o más días directamente dentro del sistema y calculá ranking por período.</p>
+  </div>
+  <div class="inline-actions page-actions">
+    {% if current_user and current_user.can_operate %}
+      <a class="btn" href="/admin/media/measurements/new">Nueva medición</a>
+      <a class="btn secondary" href="/admin/media/measurements/import-influence">Importar Excel de influencia</a>
+    {% endif %}
+    <a class="btn secondary" href="/admin/media">Volver a medios</a>
+  </div>
+</header>
+
+<section class="card measurement-list-card">
+  {% set role_text = (current_user.role|string) if current_user else '' %}
+  <div class="measurement-run-list">
+    {% for run in listing["items"] %}
+      {% set total = listing["counts_by_run"].get(run.id, 0) %}
+      {% set done = listing["completed_by_run"].get(run.id, 0) %}
+      {% set percent = ((done * 100 / total)|round(0, 'floor')) if total else 0 %}
+
+      <article class="measurement-run-card">
+        <div class="measurement-run-main">
+          <div class="measurement-run-title">
+            <strong>{{ run.name }}</strong>
+            <small class="muted">Creada: {{ run.created_at|local_datetime }}</small>
+          </div>
+
+          <div class="measurement-run-meta">
+            <div>
+              <span class="meta-label">Período</span>
+              <span>{{ run.period_start.strftime('%d/%m/%Y') }} al {{ run.period_end.strftime('%d/%m/%Y') }}</span>
+            </div>
+            <div>
+              <span class="meta-label">Localidad</span>
+              <span>{{ run.locality_filter or 'Todas' }}</span>
+            </div>
+            <div>
+              <span class="meta-label">Estado</span>
+              <span class="badge status-{{ run.status|lower }}">{{ run.status }}</span>
+            </div>
+          </div>
+
+          <div class="measurement-platforms">
+            {% for p in run.platforms or [] %}
+              <span class="badge">{{ p }}</span>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="measurement-progress-block">
+          <div class="progress-topline">
+            <strong>{{ done }} / {{ total }}</strong>
+            <span>{{ percent }}%</span>
+          </div>
+          <div class="progressbar"><span style="width: {{ percent }}%"></span></div>
+        </div>
+
+        <div class="measurement-actions">
+          <a class="btn btn-sm secondary" href="/admin/media/measurements/{{ run.id }}">Cargar datos</a>
+          <a class="btn btn-sm outline" href="/admin/media/measurements/{{ run.id }}/ranking">Ranking</a>
+          {% if 'ADMIN' in role_text %}
+            <form method="post" action="/admin/media/measurements/{{ run.id }}/delete" class="inline-delete-form" onsubmit="return confirm('¿Eliminar esta medición? Se eliminarán también sus filas de carga y publicaciones destacadas. Esta acción no se puede deshacer.');">
+              <button type="submit" class="btn btn-sm danger">Eliminar</button>
+            </form>
+          {% endif %}
+        </div>
+      </article>
+    {% else %}
+      <div class="empty-state">
+        <h3>Todavía no hay mediciones creadas</h3>
+        <p>Creá una medición para cargar datos por período y calcular ranking de influencia.</p>
+        {% if current_user and current_user.can_operate %}
+          <a class="btn" href="/admin/media/measurements/new">Nueva medición</a>
+          <a class="btn secondary" href="/admin/media/measurements/import-influence">Importar Excel de influencia</a>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>
+
+  <div class="pagination">
+    {% if listing["page"] > 1 %}
+      <a class="btn secondary" href="/admin/media/measurements?page={{ listing['page'] - 1 }}">Anterior</a>
+    {% endif %}
+    <span>Página {{ listing["page"] }} de {{ listing["pages"] }}</span>
+    {% if listing["page"] < listing["pages"] %}
+      <a class="btn secondary" href="/admin/media/measurements?page={{ listing['page'] + 1 }}">Siguiente</a>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

@@ -1,25 +1,48 @@
 {% extends "admin/base.html" %}
 
 {% block content %}
-<header class="page-head">
-  <div>
+{% set posts_count = posts|length %}
+{% set reports_count = reports|length %}
+{% set status_value = (batch.status or 'DRAFT') %}
+{% set can_work = current_user and current_user.role in ['ADMIN', 'ANALISTA'] %}
+
+<header class="manual-detail-hero">
+  <div class="manual-hero-main">
     <p class="eyebrow">Lista de análisis manual</p>
     <h1>{{ batch.title }}</h1>
-    <p>{{ batch.description or 'Lista de publicaciones para análisis manual asistido.' }}</p>
+    <p class="manual-hero-description">
+      {{ batch.description or 'Lista de publicaciones para análisis manual asistido.' }}
+    </p>
 
-    <div class="manual-meta">
-      <span class="badge">{{ batch.status }}</span>
-      <span>ID lista: #{{ batch.id }}</span>
-      <span>Publicaciones: {{ posts|length }}</span>
-      <span>Informes globales: {{ reports|length }}</span>
+    <div class="manual-hero-badges">
+      <span class="status-pill status-pill-soft">{{ status_value }}</span>
+      <span class="meta-pill">ID lista #{{ batch.id }}</span>
+      <span class="meta-pill">{{ posts_count }} publicaciones</span>
+      <span class="meta-pill">{{ reports_count }} informes</span>
     </div>
   </div>
 
-  <a class="btn secondary" href="/admin/manual-analysis">Volver</a>
+  <div class="manual-hero-actions">
+    <a class="btn btn-ghost" href="/admin/manual-analysis">Volver</a>
+
+    {% if can_work %}
+      <form method="post" action="/admin/manual-analysis/{{ batch.id }}/process">
+        <button class="btn btn-primary" type="submit" {% if posts_count == 0 %}disabled{% endif %}>
+          Procesar publicaciones
+        </button>
+      </form>
+
+      <form method="post" action="/admin/manual-analysis/{{ batch.id }}/build-report">
+        <button class="btn btn-dark" type="submit" {% if posts_count == 0 %}disabled{% endif %}>
+          Generar informe global
+        </button>
+      </form>
+    {% endif %}
+  </div>
 </header>
 
-<section class="manual-tabs" data-manual-tabs>
-  <nav class="manual-tabs-nav">
+<section class="manual-tabs-shell" data-manual-tabs>
+  <nav class="manual-tabs-nav pro-tabs" aria-label="Secciones de la lista de análisis">
     <button class="manual-tab-btn active" type="button" data-manual-tab="manual-resumen">
       Resumen
     </button>
@@ -28,57 +51,59 @@
     </button>
     <button class="manual-tab-btn" type="button" data-manual-tab="manual-publicaciones">
       Publicaciones
+      <span>{{ posts_count }}</span>
     </button>
     <button class="manual-tab-btn" type="button" data-manual-tab="manual-informes">
       Informes globales
+      <span>{{ reports_count }}</span>
     </button>
   </nav>
 
   <div class="manual-tab-content">
     <section class="manual-panel active" id="manual-resumen">
-      <div class="manual-kpi-grid">
+      <div class="manual-kpi-grid compact-kpis">
         <article class="manual-kpi">
           <span>Publicaciones cargadas</span>
-          <strong>{{ posts|length }}</strong>
-          <p>Contenido dentro de esta lista.</p>
+          <strong>{{ posts_count }}</strong>
+          <p>Contenido cargado en esta lista.</p>
         </article>
 
         <article class="manual-kpi">
           <span>Informes globales</span>
-          <strong>{{ reports|length }}</strong>
-          <p>Informes generados para esta lista.</p>
+          <strong>{{ reports_count }}</strong>
+          <p>Reportes consolidados generados.</p>
         </article>
 
         <article class="manual-kpi">
           <span>Estado de la lista</span>
-          <strong class="manual-kpi-text">{{ batch.status }}</strong>
-          <p>Estado operativo actual.</p>
+          <strong class="manual-kpi-text">{{ status_value }}</strong>
+          <p>Situación operativa actual.</p>
         </article>
 
-        <article class="manual-kpi">
-          <span>Acción recomendada</span>
+        <article class="manual-kpi action-kpi">
+          <span>Acción sugerida</span>
           <strong class="manual-kpi-text">
-            {% if posts|length == 0 %}
-              Cargar
-            {% elif reports|length == 0 %}
-              Procesar
+            {% if posts_count == 0 %}
+              Cargar publicaciones
+            {% elif reports_count == 0 %}
+              Procesar y reportar
             {% else %}
-              Revisar
+              Revisar resultados
             {% endif %}
           </strong>
           <p>
-            {% if posts|length == 0 %}
-              Agregá publicaciones y comentarios.
-            {% elif reports|length == 0 %}
-              Procesá publicaciones y generá informe.
+            {% if posts_count == 0 %}
+              Agregá publicaciones, métricas y comentarios.
+            {% elif reports_count == 0 %}
+              Procesá publicaciones y generá el informe.
             {% else %}
-              Revisá resultados e informes.
+              Controlá informes y publicaciones analizadas.
             {% endif %}
           </p>
         </article>
       </div>
 
-      <div class="manual-card">
+      <div class="manual-card manual-workflow-card">
         <div class="section-head">
           <div>
             <h2>Flujo de trabajo</h2>
@@ -86,12 +111,12 @@
           </div>
         </div>
 
-        <div class="manual-workflow">
+        <div class="manual-workflow professional-workflow">
           <article>
             <span>1</span>
             <div>
               <h3>Cargar publicación</h3>
-              <p>Pegá link, plataforma, título, métricas manuales y comentarios.</p>
+              <p>Pegá link, plataforma, título, métricas visibles y comentarios copiados desde redes.</p>
             </div>
           </article>
 
@@ -99,7 +124,7 @@
             <span>2</span>
             <div>
               <h3>Procesar comentarios</h3>
-              <p>El sistema analiza sentimiento, tema y tono político.</p>
+              <p>El sistema ordena comentarios y prepara el análisis político de la publicación.</p>
             </div>
           </article>
 
@@ -107,7 +132,7 @@
             <span>3</span>
             <div>
               <h3>Revisar publicaciones</h3>
-              <p>Entrá al detalle de cada publicación para controlar el informe individual.</p>
+              <p>Controlá reacciones, estado IA y reportes individuales antes del consolidado.</p>
             </div>
           </article>
 
@@ -115,38 +140,44 @@
             <span>4</span>
             <div>
               <h3>Generar informe global</h3>
-              <p>Consolidá la lectura política de toda la lista.</p>
+              <p>Consolidá lecturas, temas, sentimiento y conclusiones de toda la lista.</p>
             </div>
           </article>
         </div>
       </div>
 
-      <div class="manual-card">
-        <div class="section-head">
+      <div class="manual-card quick-actions-card">
+        <div class="section-head section-head-stackable">
           <div>
             <h2>Acciones rápidas</h2>
-            <p class="muted">Usá estas acciones cuando ya tengas publicaciones cargadas.</p>
+            <p class="muted">Disponibles cuando la lista ya tiene publicaciones cargadas.</p>
           </div>
 
           <div class="inline-actions">
-            <form method="post" action="/admin/manual-analysis/{{ batch.id }}/process">
-              <button class="btn" type="submit" {% if posts|length == 0 %}disabled{% endif %}>
-                Procesar publicaciones
-              </button>
-            </form>
+            <button class="btn btn-primary" type="button" data-open-tab="manual-carga">
+              Cargar publicación
+            </button>
 
-            <form method="post" action="/admin/manual-analysis/{{ batch.id }}/build-report">
-              <button class="btn secondary" type="submit" {% if posts|length == 0 %}disabled{% endif %}>
-                Generar informe global
-              </button>
-            </form>
+            {% if can_work %}
+              <form method="post" action="/admin/manual-analysis/{{ batch.id }}/process">
+                <button class="btn btn-secondary" type="submit" {% if posts_count == 0 %}disabled{% endif %}>
+                  Procesar publicaciones
+                </button>
+              </form>
+
+              <form method="post" action="/admin/manual-analysis/{{ batch.id }}/build-report">
+                <button class="btn btn-dark" type="submit" {% if posts_count == 0 %}disabled{% endif %}>
+                  Generar informe global
+                </button>
+              </form>
+            {% endif %}
           </div>
         </div>
       </div>
     </section>
 
     <section class="manual-panel" id="manual-carga">
-      <div class="manual-card">
+      <div class="manual-card form-card-pro">
         <div class="section-head">
           <div>
             <h2>Cargar publicación</h2>
@@ -156,105 +187,103 @@
           </div>
         </div>
 
-        <form method="post" action="/admin/manual-analysis/{{ batch.id }}/add-post" class="manual-form">
-          <div class="manual-form-grid">
-            <div>
-              <label>Servicio / plataforma</label>
-              <select name="platform" required>
-                <option value="facebook">Facebook</option>
-                <option value="instagram">Instagram</option>
-                <option value="tiktok">TikTok</option>
-                <option value="x">X / Twitter</option>
-                <option value="youtube">YouTube</option>
-                <option value="manual">Otro / Manual</option>
-              </select>
+        {% if can_work %}
+          <form method="post" action="/admin/manual-analysis/{{ batch.id }}/add-post" class="manual-form pro-form">
+            <div class="form-section">
+              <div class="form-section-title">
+                <span>1</span>
+                <div>
+                  <h3>Datos básicos</h3>
+                  <p>Identificá la publicación y la plataforma de origen.</p>
+                </div>
+              </div>
+
+              <div class="manual-form-grid two-cols">
+                <div class="form-field">
+                  <label>Servicio / plataforma</label>
+                  <select name="platform" required>
+                    <option value="facebook">Facebook</option>
+                    <option value="instagram">Instagram</option>
+                    <option value="tiktok">TikTok</option>
+                    <option value="x">X / Twitter</option>
+                    <option value="youtube">YouTube</option>
+                    <option value="manual">Otro / Manual</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label>Link a analizar</label>
+                  <input
+                    type="text"
+                    name="url"
+                    required
+                    placeholder="https://www.facebook.com/..."
+                  >
+                </div>
+              </div>
+
+              <div class="form-field">
+                <label>Título de la publicación</label>
+                <input
+                  type="text"
+                  name="publication_title"
+                  required
+                  placeholder="Título o descripción breve de la publicación"
+                >
+              </div>
             </div>
 
-            <div>
-              <label>Link a analizar</label>
-              <input
-                type="text"
-                name="url"
-                required
-                placeholder="https://www.facebook.com/..."
-              >
+            <div class="form-section">
+              <div class="form-section-title">
+                <span>2</span>
+                <div>
+                  <h3>Reacciones / métricas manuales</h3>
+                  <p>Completá los valores visibles. Si no tenés un dato, dejalo en 0.</p>
+                </div>
+              </div>
+
+              <div class="manual-help-box compact-help">
+                <strong>Importante:</strong>
+                si Facebook muestra un total general, cargalo en “Me gusta”. Las reacciones diferenciadas deben cargarse manualmente cuando estén disponibles.
+              </div>
+
+              <div class="manual-reactions-grid pro-reactions-grid">
+                <label><span>👍 Me gusta</span><input type="number" name="like_count" value="0" min="0"></label>
+                <label><span>❤️ Me encanta</span><input type="number" name="love_count" value="0" min="0"></label>
+                <label><span>🥰 Me importa</span><input type="number" name="care_count" value="0" min="0"></label>
+                <label><span>😂 Me divierte</span><input type="number" name="haha_count" value="0" min="0"></label>
+                <label><span>😮 Me asombra</span><input type="number" name="wow_count" value="0" min="0"></label>
+                <label><span>😢 Me entristece</span><input type="number" name="sad_count" value="0" min="0"></label>
+                <label><span>😡 Me enoja</span><input type="number" name="angry_count" value="0" min="0"></label>
+                <label><span>👎 No me gusta</span><input type="number" name="dislike_count" value="0" min="0"></label>
+                <label><span>🔁 Compartidos/Reposteos</span><input type="number" name="share_count" value="0" min="0"></label>
+              </div>
             </div>
-          </div>
 
-          <label>Título de la publicación</label>
-          <input
-            type="text"
-            name="publication_title"
-            required
-            placeholder="Título o descripción breve de la publicación"
-          >
+            <div class="form-section">
+              <div class="form-section-title">
+                <span>3</span>
+                <div>
+                  <h3>Comentarios pegados</h3>
+                  <p>Pegá comentarios copiados desde redes. El sistema intentará limpiar autores, fechas y ruido visual.</p>
+                </div>
+              </div>
 
-          <div class="manual-subtitle">
-            <h3>Reacciones / métricas manuales</h3>
-            <p class="muted">
-              Cargá los valores visibles por tipo de reacción. Si Facebook solo muestra un total general,
-              cargalo en “Me gusta” y dejá el resto en 0.
-            </p>
+              <div class="comments-layout">
+                <div class="comments-guide">
+                  <h4>Formatos aceptados</h4>
+                  <ul>
+                    <li><strong>Nombre:</strong> comentario</li>
+                    <li><strong>Nombre -</strong> comentario</li>
+                    <li>Comentario sin autor</li>
+                    <li>JSON con autor y texto</li>
+                  </ul>
+                </div>
 
-            <div class="manual-help-box">
-              <strong>Importante:</strong>
-              el sistema no separa automáticamente las reacciones de Facebook. Para distinguir
-              “Me encanta”, “Me importa”, “Me divierte”, “Me asombra”, “Me entristece” o “Me enoja”,
-              esos números deben cargarse manualmente.
-            </div>
-          </div>
-
-          <div class="manual-reactions-grid">
-            <label>👍 Me gusta
-              <input type="number" name="like_count" value="0" min="0">
-            </label>
-
-            <label>❤️ Me encanta
-              <input type="number" name="love_count" value="0" min="0">
-            </label>
-
-            <label>🥰 Me importa
-              <input type="number" name="care_count" value="0" min="0">
-            </label>
-
-            <label>😂 Me divierte
-              <input type="number" name="haha_count" value="0" min="0">
-            </label>
-
-            <label>😮 Me asombra
-              <input type="number" name="wow_count" value="0" min="0">
-            </label>
-
-            <label>😢 Me entristece
-              <input type="number" name="sad_count" value="0" min="0">
-            </label>
-
-            <label>😡 Me enoja
-              <input type="number" name="angry_count" value="0" min="0">
-            </label>
-
-            <label>👎 No me gusta
-              <input type="number" name="dislike_count" value="0" min="0">
-            </label>
-
-            <label>🔁 Compartidos/Reposteos
-              <input type="number" name="share_count" value="0" min="0">
-            </label>
-          </div>
-
-          <div class="manual-subtitle">
-            <h3>Comentarios pegados</h3>
-            <p class="muted">
-              Pegá comentarios copiados desde redes. El sistema intentará limpiar autores, fechas y ruido visual.
-            </p>
-          </div>
-
-          <textarea
-            name="comments_text"
-            rows="12"
-            placeholder="Pegá comentarios. Formatos aceptados:
-
-Juan Pérez: Excelente propuesta.
+                <textarea
+                  name="comments_text"
+                  rows="12"
+                  placeholder="Juan Pérez: Excelente propuesta.
 María Gómez - No estoy de acuerdo.
 Comentario sin autor.
 
@@ -262,23 +291,31 @@ También acepta JSON:
 [
   {&quot;author_name&quot;:&quot;Juan&quot;, &quot;comment_text&quot;:&quot;Excelente&quot;, &quot;like_count&quot;:3}
 ]"
-          ></textarea>
+                ></textarea>
+              </div>
+            </div>
 
-          <div class="manual-form-actions">
-            <button class="btn" type="submit">
-              Guardar publicación en la lista
-            </button>
-            <span class="muted">
-              Después de guardar, podés procesar la lista desde la pestaña Publicaciones.
-            </span>
+            <div class="manual-form-actions sticky-actions-bar">
+              <button class="btn btn-primary" type="submit">
+                Guardar publicación en la lista
+              </button>
+              <span class="muted">
+                Después de guardar, podés procesarla desde la pestaña Publicaciones.
+              </span>
+            </div>
+          </form>
+        {% else %}
+          <div class="manual-empty compact-empty">
+            <h3>Modo lectura</h3>
+            <p>Tu rol permite consultar la lista, pero no cargar nuevas publicaciones.</p>
           </div>
-        </form>
+        {% endif %}
       </div>
     </section>
 
     <section class="manual-panel" id="manual-publicaciones">
       <div class="manual-card">
-        <div class="section-head">
+        <div class="section-head section-head-stackable">
           <div>
             <h2>Publicaciones de la lista</h2>
             <p class="muted">
@@ -287,152 +324,145 @@ También acepta JSON:
           </div>
 
           <div class="inline-actions">
-            <form method="post" action="/admin/manual-analysis/{{ batch.id }}/process">
-              <button class="btn" type="submit" {% if posts|length == 0 %}disabled{% endif %}>
-                Procesar publicaciones
-              </button>
-            </form>
+            <button class="btn btn-secondary" type="button" data-open-tab="manual-carga">
+              Cargar publicación
+            </button>
 
-            <form method="post" action="/admin/manual-analysis/{{ batch.id }}/build-report">
-              <button class="btn secondary" type="submit" {% if posts|length == 0 %}disabled{% endif %}>
-                Generar informe global
-              </button>
-            </form>
+            {% if can_work %}
+              <form method="post" action="/admin/manual-analysis/{{ batch.id }}/process">
+                <button class="btn btn-primary" type="submit" {% if posts_count == 0 %}disabled{% endif %}>
+                  Procesar publicaciones
+                </button>
+              </form>
+
+              <form method="post" action="/admin/manual-analysis/{{ batch.id }}/build-report">
+                <button class="btn btn-dark" type="submit" {% if posts_count == 0 %}disabled{% endif %}>
+                  Generar informe global
+                </button>
+              </form>
+            {% endif %}
           </div>
         </div>
 
-        <div class="manual-table-wrap">
-          <table class="table">
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Servicio</th>
-                <th>Título</th>
-                <th>Reacciones</th>
-                <th>Estado IA</th>
-                <th></th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {% for post in posts %}
-                {% set r = (post.raw_data or {}).get('reaction_summary', {}) %}
-                <tr>
-                  <td>#{{ post.id }}</td>
-
-                  <td>
+        {% if posts_count > 0 %}
+          <div class="manual-posts-grid">
+            {% for post in posts %}
+              {% set r = (post.raw_data or {}).get('reaction_summary', {}) %}
+              <article class="manual-post-card">
+                <div class="manual-post-card-head">
+                  <div>
                     <span class="manual-platform">{{ post.platform }}</span>
-                  </td>
+                    <h3>{{ post.post_text or 'Sin título' }}</h3>
+                  </div>
+                  <span class="badge">{{ post.analysis_status }}</span>
+                </div>
 
-                  <td>
-                    <strong>{{ post.post_text or 'Sin título' }}</strong>
-                    {% if post.url %}
-                      <br>
-                      <a class="manual-small-link" href="{{ post.url }}" target="_blank" rel="noopener">
-                        Abrir publicación original
-                      </a>
-                    {% endif %}
-                  </td>
+                <div class="reaction-chip-grid">
+                  <span><strong>{{ r.get('total', 0) }}</strong>Total</span>
+                  <span><strong>{{ r.get('like', 0) }}</strong>👍</span>
+                  <span><strong>{{ r.get('love', 0) }}</strong>❤️</span>
+                  <span><strong>{{ r.get('care', 0) }}</strong>🥰</span>
+                  <span><strong>{{ r.get('haha', 0) }}</strong>😂</span>
+                  <span><strong>{{ r.get('wow', 0) }}</strong>😮</span>
+                  <span><strong>{{ r.get('sad', 0) }}</strong>😢</span>
+                  <span><strong>{{ r.get('angry', 0) }}</strong>😡</span>
+                  <span><strong>{{ r.get('dislike', 0) }}</strong>👎</span>
+                  <span><strong>{{ r.get('share', 0) }}</strong>🔁</span>
+                </div>
 
-                  <td>
-                    <div class="manual-reaction-summary">
-                      <strong>Total: {{ r.get('total', 0) }}</strong>
-                      <span>👍 {{ r.get('like', 0) }}</span>
-                      <span>❤️ {{ r.get('love', 0) }}</span>
-                      <span>🥰 {{ r.get('care', 0) }}</span>
-                      <span>😂 {{ r.get('haha', 0) }}</span>
-                      <span>😮 {{ r.get('wow', 0) }}</span>
-                      <span>😢 {{ r.get('sad', 0) }}</span>
-                      <span>😡 {{ r.get('angry', 0) }}</span>
-                      <span>👎 {{ r.get('dislike', 0) }}</span>
-                      <span>🔁 {{ r.get('share', 0) }}</span>
-                    </div>
-                  </td>
-
-                  <td>
-                    <span class="badge">{{ post.analysis_status }}</span>
-                  </td>
-
-                  <td class="manual-text-right">
-                    <a class="btn secondary" href="/admin/posts/{{ post.id }}">Ver detalle</a>
-                  </td>
-                </tr>
-              {% else %}
-                <tr>
-                  <td colspan="6" class="muted">
-                    Todavía no hay publicaciones cargadas. Usá la pestaña “Cargar publicación”.
-                  </td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
+                <div class="manual-post-actions">
+                  <a class="btn btn-secondary" href="/admin/posts/{{ post.id }}">Ver detalle</a>
+                  {% if post.url %}
+                    <a class="btn btn-ghost" href="{{ post.url }}" target="_blank" rel="noopener">Abrir original</a>
+                  {% endif %}
+                </div>
+              </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="manual-empty empty-state-pro">
+            <div class="empty-icon">+</div>
+            <h3>Todavía no hay publicaciones cargadas</h3>
+            <p>Usá la sección “Cargar publicación” para comenzar a construir el análisis.</p>
+            <button class="btn btn-primary" type="button" data-open-tab="manual-carga">
+              Ir a cargar publicación
+            </button>
+          </div>
+        {% endif %}
       </div>
     </section>
 
     <section class="manual-panel" id="manual-informes">
       <div class="manual-card">
-        <div class="section-head">
+        <div class="section-head section-head-stackable">
           <div>
             <h2>Informes globales</h2>
-            <p class="muted">
-              Informes consolidados de esta lista de análisis.
-            </p>
+            <p class="muted">Informes consolidados de esta lista de análisis.</p>
           </div>
 
-          <form method="post" action="/admin/manual-analysis/{{ batch.id }}/build-report">
-            <button class="btn" type="submit" {% if posts|length == 0 %}disabled{% endif %}>
-              Generar nuevo informe global
-            </button>
-          </form>
+          {% if can_work %}
+            <form method="post" action="/admin/manual-analysis/{{ batch.id }}/build-report">
+              <button class="btn btn-primary" type="submit" {% if posts_count == 0 %}disabled{% endif %}>
+                Generar nuevo informe global
+              </button>
+            </form>
+          {% endif %}
         </div>
 
-        <div class="manual-reports-list">
-          {% for report in reports %}
-            <article class="report-box">
-              <div class="section-head">
-                <div>
-                  <h3>{{ report.title }}</h3>
-                  <p class="muted">Informe global #{{ report.id }}</p>
+        {% if reports_count > 0 %}
+          <div class="manual-reports-list report-list-pro">
+            {% for report in reports %}
+              <article class="report-box report-box-pro">
+                <div class="section-head section-head-stackable">
+                  <div>
+                    <p class="eyebrow">Informe global #{{ report.id }}</p>
+                    <h3>{{ report.title }}</h3>
+                  </div>
+
+                  <div class="inline-actions">
+                    <a class="btn btn-secondary" href="/admin/global-reports/{{ report.id }}?type=batch">
+                      Abrir
+                    </a>
+
+                    <a class="btn btn-primary" href="/admin/global-reports/{{ report.id }}/pdf?type=batch">
+                      Descargar PDF
+                    </a>
+                  </div>
                 </div>
 
-                <div class="inline-actions">
-                  <a class="btn secondary" href="/admin/global-reports/{{ report.id }}">
-                    Ver informe
-                  </a>
+                <div class="manual-report-grid">
+                  <div>
+                    <h4>Resumen ejecutivo</h4>
+                    <p>{{ report.executive_summary or 'Sin resumen ejecutivo cargado.' }}</p>
+                  </div>
 
-                  <a class="btn secondary" href="/admin/global-reports/{{ report.id }}/pdf">
-                    Descargar PDF
-                  </a>
-                </div>
-              </div>
-
-              <div class="manual-report-grid">
-                <div>
-                  <h4>Resumen ejecutivo</h4>
-                  <p>{{ report.executive_summary or 'Sin resumen ejecutivo cargado.' }}</p>
+                  <div>
+                    <h4>Recomendaciones</h4>
+                    <pre>{{ report.recommendations or 'Sin recomendaciones cargadas.' }}</pre>
+                  </div>
                 </div>
 
-                <div>
-                  <h4>Recomendaciones</h4>
-                  <pre>{{ report.recommendations or 'Sin recomendaciones cargadas.' }}</pre>
-                </div>
-              </div>
-
-              <details class="manual-details-box">
-                <summary>Ver análisis profundo</summary>
-                <pre>{{ report.deep_analysis or 'Sin análisis profundo cargado.' }}</pre>
-              </details>
-            </article>
-          {% else %}
-            <div class="manual-empty">
-              <h3>Todavía no hay informes globales generados</h3>
-              <p>
-                Primero cargá publicaciones, procesalas y luego generá el informe global.
-              </p>
-            </div>
-          {% endfor %}
-        </div>
+                <details class="manual-details-box">
+                  <summary>Ver análisis profundo</summary>
+                  <pre>{{ report.deep_analysis or 'Sin análisis profundo cargado.' }}</pre>
+                </details>
+              </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="manual-empty empty-state-pro">
+            <div class="empty-icon">PDF</div>
+            <h3>Todavía no hay informes globales generados</h3>
+            <p>Primero cargá publicaciones, procesalas y luego generá el informe global.</p>
+            {% if can_work %}
+              <form method="post" action="/admin/manual-analysis/{{ batch.id }}/build-report">
+                <button class="btn btn-primary" type="submit" {% if posts_count == 0 %}disabled{% endif %}>
+                  Generar informe global
+                </button>
+              </form>
+            {% endif %}
+          </div>
+        {% endif %}
       </div>
     </section>
   </div>
@@ -446,24 +476,29 @@ También acepta JSON:
     const buttons = root.querySelectorAll("[data-manual-tab]");
     const panels = root.querySelectorAll(".manual-panel");
 
+    function openTab(targetId) {
+      buttons.forEach(function (btn) {
+        btn.classList.toggle("active", btn.getAttribute("data-manual-tab") === targetId);
+      });
+
+      panels.forEach(function (panel) {
+        panel.classList.toggle("active", panel.id === targetId);
+      });
+
+      const selected = root.querySelector('[data-manual-tab="' + targetId + '"]');
+      if (selected) selected.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+    }
+
     buttons.forEach(function (button) {
       button.addEventListener("click", function () {
-        const targetId = button.getAttribute("data-manual-tab");
+        openTab(button.getAttribute("data-manual-tab"));
+      });
+    });
 
-        buttons.forEach(function (btn) {
-          btn.classList.remove("active");
-        });
-
-        panels.forEach(function (panel) {
-          panel.classList.remove("active");
-        });
-
-        button.classList.add("active");
-
-        const targetPanel = root.querySelector("#" + targetId);
-        if (targetPanel) {
-          targetPanel.classList.add("active");
-        }
+    document.querySelectorAll("[data-open-tab]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        openTab(button.getAttribute("data-open-tab"));
+        window.scrollTo({ top: root.offsetTop - 20, behavior: "smooth" });
       });
     });
   });

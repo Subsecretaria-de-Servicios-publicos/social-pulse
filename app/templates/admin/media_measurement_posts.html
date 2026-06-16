@@ -1,0 +1,139 @@
+{% extends "admin/base.html" %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <span class="eyebrow">{{ 'Notas / links destacados' if entry.platform == 'WEB' else 'Publicaciones destacadas' }}</span>
+    <h1>{{ entry.media_outlet.name }} · {{ entry.platform }}</h1>
+    <p>{{ run.name }} · {{ run.period_start.strftime('%d/%m/%Y') }} al {{ run.period_end.strftime('%d/%m/%Y') }}</p>
+  </div>
+  <div class="inline-actions">
+    <a class="btn secondary" href="/admin/media/measurements/{{ run.id }}">Volver a carga</a>
+    <a class="btn secondary" href="/admin/media/measurements/{{ run.id }}/ranking">Ver ranking</a>
+  </div>
+</header>
+
+<section class="kpi-grid">
+  <article class="kpi"><span>{{ 'Audiencia/visitas' if entry.platform == 'WEB' else 'Seguidores' }}</span><strong>{{ entry.followers_count }}</strong></article>
+  <article class="kpi"><span>{{ 'Notas período' if entry.platform == 'WEB' else 'Publicaciones período' }}</span><strong>{{ entry.posts_count }}</strong></article>
+  <article class="kpi"><span>Interacciones</span><strong>{{ entry.reactions_count + entry.comments_count + entry.shares_count }}</strong></article>
+  <article class="kpi"><span>Destacadas cargadas</span><strong>{{ posts|length }}</strong></article>
+</section>
+
+{% if error %}
+  <section class="card alert-card"><strong>Error:</strong> {{ error }}</section>
+{% endif %}
+
+{% if current_user and current_user.can_operate and run.status != 'FINALIZED' %}
+<section class="card">
+  <div class="section-head">
+    <div>
+      <h2>{{ 'Agregar nota/link destacado' if entry.platform == 'WEB' else 'Agregar publicación destacada' }}</h2>
+      <p class="muted">{{ 'Cargá solo notas o enlaces relevantes del sitio durante el período.' if entry.platform == 'WEB' else 'Cargá solo publicaciones relevantes del período: las de mayor conversación, impacto político o viralidad.' }}</p>
+    </div>
+  </div>
+
+  <form method="post" action="/admin/media/measurements/{{ run.id }}/entries/{{ entry.id }}/posts" class="form-grid">
+    <label class="full">{{ 'Link de nota/artículo' if entry.platform == 'WEB' else 'Link de publicación' }}
+      <input type="url" name="post_url" required value="{{ old.post_url if old else '' }}" placeholder="https://...">
+    </label>
+    <label class="full">Título o descripción
+      <input type="text" name="post_title" value="{{ old.post_title if old else '' }}" placeholder="Ej: Nota sobre inseguridad / gestión municipal">
+    </label>
+    <label>Fecha de publicación
+      <input type="date" name="post_date" value="{{ old.post_date if old else '' }}">
+    </label>
+    <label>Tema
+      <input type="text" name="topic" value="{{ old.topic if old else '' }}" placeholder="Seguridad, política, economía...">
+    </label>
+    <label>Sentimiento
+      <select name="sentiment">
+        <option value="">Sin clasificar</option>
+        {% for s in sentiments %}<option value="{{ s }}" {% if old and old.sentiment == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Impacto
+      <select name="impact_level">
+        <option value="">Sin clasificar</option>
+        {% for i in impact_levels %}<option value="{{ i }}" {% if old and old.impact_level == i %}selected{% endif %}>{{ i }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Reacciones
+      <input type="number" min="0" name="reactions_count" value="{{ old.reactions_count if old else 0 }}">
+    </label>
+    <label>Comentarios
+      <input type="number" min="0" name="comments_count" value="{{ old.comments_count if old else 0 }}">
+    </label>
+    <label>Compartidos
+      <input type="number" min="0" name="shares_count" value="{{ old.shares_count if old else 0 }}">
+    </label>
+    <label>Visualizaciones
+      <input type="number" min="0" name="views_count" value="{{ old.views_count if old else 0 }}">
+    </label>
+    <label class="full">Observaciones
+      <textarea name="notes" rows="3" placeholder="Ej: Generó debate fuerte en comentarios / publicación clave para explicar el ranking">{{ old.notes if old else '' }}</textarea>
+    </label>
+    <div class="full inline-actions">
+      <button class="btn" type="submit">Guardar publicación</button>
+    </div>
+  </form>
+</section>
+{% endif %}
+
+<section class="card">
+  <div class="section-head">
+    <div>
+      <h2>{{ 'Notas/links cargados' if entry.platform == 'WEB' else 'Publicaciones cargadas' }}</h2>
+      <p class="muted">{{ 'Estos links del sitio sirven como evidencia para explicar el ranking de influencia del período.' if entry.platform == 'WEB' else 'Estos links sirven como evidencia para explicar el ranking de influencia del período.' }}</p>
+    </div>
+  </div>
+
+  <div class="responsive-table">
+    <table class="table compact-table">
+      <thead>
+        <tr>
+          <th>Fecha</th>
+          <th>{{ 'Nota/link' if entry.platform == 'WEB' else 'Publicación' }}</th>
+          <th>Tema</th>
+          <th>Sent.</th>
+          <th>Impacto</th>
+          <th>Reacc.</th>
+          <th>Coment.</th>
+          <th>Comp.</th>
+          <th>Views</th>
+          <th>Acción</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for post in posts %}
+          <tr>
+            <td>{{ post.post_date.strftime('%d/%m/%Y') if post.post_date else '-' }}</td>
+            <td>
+              <strong>{{ post.post_title or ('Nota destacada' if entry.platform == 'WEB' else 'Publicación destacada') }}</strong><br>
+              <a href="{{ post.post_url }}" target="_blank" rel="noopener">Abrir link</a>
+              {% if post.notes %}<br><small class="muted">{{ post.notes }}</small>{% endif %}
+            </td>
+            <td>{{ post.topic or '-' }}</td>
+            <td>{{ post.sentiment or '-' }}</td>
+            <td>{{ post.impact_level or '-' }}</td>
+            <td>{{ post.reactions_count }}</td>
+            <td>{{ post.comments_count }}</td>
+            <td>{{ post.shares_count }}</td>
+            <td>{{ post.views_count }}</td>
+            <td>
+              {% if current_user and current_user.can_operate and run.status != 'FINALIZED' %}
+                <form method="post" action="/admin/media/measurements/{{ run.id }}/entries/{{ entry.id }}/posts/{{ post.id }}/delete" onsubmit="return confirm('¿Eliminar publicación destacada?')">
+                  <button class="btn tiny danger" type="submit">Eliminar</button>
+                </form>
+              {% else %}
+                <span class="muted">Solo lectura</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="10" class="muted">{{ 'Todavía no hay notas o links destacados para esta fila.' if entry.platform == 'WEB' else 'Todavía no hay publicaciones destacadas para esta fila.' }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
